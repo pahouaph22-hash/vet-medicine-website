@@ -138,6 +138,8 @@ textarea{resize:vertical;field-sizing:content;max-height:320px}
 .segs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .segs button[aria-current=page]{background:var(--navy);border-color:var(--navy);color:#fff}
 .segs .badge{padding:1px 8px;font-size:13px}
+.combo{position:relative}.combo ul{position:absolute;z-index:3;inset:calc(100% + 4px) 0 auto;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0000002b;max-height:290px;overflow:auto}
+.combo li{padding:9px 12px;border-radius:6px;cursor:pointer}.combo li:hover,.combo li[aria-selected=true]{background:#e7f0ff;color:#0a58ca}
 .find{position:relative}.find .ic{position:absolute;inset-inline-start:14px;top:16px;color:var(--soft)}.find input{min-height:48px;padding-inline-start:42px;font-size:17px}
 .tools.tight{margin:0}.code{font-size:16px;font-weight:500;color:var(--soft)}h3.gap{margin:18px 0 8px}.dueline{margin:4px 0}.end{text-align:end}
 .say{margin-bottom:8px}.say b{font-size:14px;color:var(--soft);font-weight:600}.say p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
