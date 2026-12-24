@@ -19,6 +19,7 @@ function explain(e) {
   if (c === '23505' && /microchip/.test(m)) return 'ເລກ Microchip ນີ້ມີຢູ່ກັບສັດໂຕອື່ນແລ້ວ';
   if (c === '23514' && /preventions_check/.test(m)) return 'ວັນນັດຄັ້ງຕໍ່ໄປ ຕ້ອງຢູ່ຫຼັງວັນທີໃຫ້';
   if (c === '23514' && /bill_items_check/.test(m)) return 'ວັນຢຸດຢາ ຢູ່ກ່ອນວັນເລີ່ມຢາ';
+  if (c === '23505' && /medicines_same_name/.test(m)) return 'ມີຢາຊື່ນີ້ຢູ່ໃນຮ້ານແລ້ວ, ເປັນຢາຊະນິດດຽວກັນ. ເພີ່ມຊ້ຳບໍ່ໄດ້.';
   if (c === '23505') return 'ມີຊື່ນີ້ຢູ່ແລ້ວ';
   if (c === '23514') return /mfg_date|medicines_check/.test(m) ? 'ວັນໝົດອາຍຸຢູ່ກ່ອນວັນຜະລິດ' : 'ຂໍ້ມູນບໍ່ຖືກຕ້ອງ. ກະລຸນາກວດຄືນ.';
   if (/Invalid login/i.test(m)) return 'ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ';
@@ -65,6 +66,25 @@ function table(heads, rows, empty = 'ຍັງບໍ່ມີຂໍ້ມູນ'
 }
 
 
+/* ---------- ຮູບຢາ ---------- */
+const photos = sb.storage.from('medicine-photos');
+const photoUrl = path => photos.getPublicUrl(path).data.publicUrl;
+/* ຫຍໍ້ຮູບກ່ອນສົ່ງ ເພື່ອໃຫ້ໂຫຼດໄວ ແລະ ບໍ່ເປືອງບ່ອນເກັບ */
+async function shrink(file) {
+  let img; try { img = await createImageBitmap(file); } catch { throw new Error('ເປີດຮູບນີ້ບໍ່ໄດ້. ກະລຸນາໃຊ້ຮູບ JPG ຫຼື PNG.'); }
+  const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); img.close();
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('ເປີດຮູບນີ້ບໍ່ໄດ້. ກະລຸນາໃຊ້ຮູບ JPG ຫຼື PNG.')), 'image/jpeg', .82));
+}
+async function uploadPhoto(file) {
+  const path = `${db.shop.id}/${crypto.randomUUID()}.jpg`;
+  await run(photos.upload(path, await shrink(file), { contentType: 'image/jpeg', cacheControl: '31536000' }));
+  return path;
+}
+/* ລົບໄຟລ໌ທີ່ບໍ່ໃຊ້ແລ້ວ. ຖ້າລົບບໍ່ໄດ້ ບໍ່ກະທົບການບັນທຶກ. */
+const dropPhoto = path => path ? photos.remove([path]).catch(() => {}) : null;
+
 /* ========== ໜ້າສາທາລະນະ ========== */
 const SHELF = `<svg viewBox="0 0 600 400" role="img" aria-label="ຊັ້ນວາງຢາສັດ">
 <rect x="20" y="24" width="580" height="376" rx="10" fill="#1e293b"/><g fill="#475569"><rect x="20" y="178" width="580" height="12"/><rect x="20" y="352" width="580" height="12"/></g>
@@ -77,7 +97,7 @@ const SHELF = `<svg viewBox="0 0 600 400" role="img" aria-label="ຊັ້ນວ
 <g fill="#fff"><ellipse cx="282" cy="318" rx="25" ry="21"/><ellipse cx="250" cy="286" rx="11" ry="15"/><ellipse cx="272" cy="272" rx="11" ry="16"/><ellipse cx="296" cy="273" rx="11" ry="16"/><ellipse cx="317" cy="289" rx="11" ry="15"/></g>
 <rect x="362" y="244" width="62" height="108" rx="8" fill="#e4634f"/><rect x="374" y="224" width="38" height="22" rx="4" fill="#fff"/><rect x="362" y="280" width="62" height="36" fill="#fff"/><path d="M393 285v26M380 298h26" stroke="#e4634f" stroke-width="7"/>
 <rect x="446" y="270" width="104" height="82" rx="4" fill="#fff"/><rect x="446" y="270" width="104" height="22" fill="#f3b54a"/><path d="M462 310h60M462 326h72" stroke="#9db3ab" stroke-width="6"/></g></svg>`;
-const goodsHtml = list => list.length ? `<div class="goods">${list.map(g => `<article><h3>${esc(g.name)}</h3><small>${esc(g.category)} / ${esc(g.type)}</small><b>${money(g.price)} ກີບ</b><span>${g.in_stock ? tag('g', 'ມີສິນຄ້າ') : tag('r', 'ສິນຄ້າໝົດ')}</span><small>${esc(g.shop)}${g.phone ? ' · ໂທ ' + esc(g.phone) : ''}${g.address ? '<br>' + esc(g.address) : ''}</small></article>`).join('')}</div>` : '<p class="none">ຍັງບໍ່ມີສິນຄ້າທີ່ເປີດສະແດງ</p>';
+const goodsHtml = list => list.length ? `<div class="goods">${list.map(g => `<article>${g.photo ? `<img src="${esc(photoUrl(g.photo))}" alt="${esc(g.name)}" loading="lazy">` : ''}<h3>${esc(g.name)}</h3><small>${esc(g.category)} / ${esc(g.type)}</small><b>${money(g.price)} ກີບ</b><span>${g.in_stock ? tag('g', 'ມີສິນຄ້າ') : tag('r', 'ສິນຄ້າໝົດ')}</span><small>${esc(g.shop)}${g.phone ? ' · ໂທ ' + esc(g.phone) : ''}${g.address ? '<br>' + esc(g.address) : ''}</small></article>`).join('')}</div>` : '<p class="none">ຍັງບໍ່ມີສິນຄ້າທີ່ເປີດສະແດງ</p>';
 const postHtml = list => list.map(p => `<article class="post"><h3>${esc(p.title)} ${p.published ? '' : tag('a', 'ຮ່າງ')}</h3><time>${when(p.created_at)}</time><p class="body">${esc(p.body)}</p></article>`).join('');
 const live = k => posts.filter(p => p.kind === k && p.published);
 const PAGES = {
@@ -121,6 +141,9 @@ function expiry(m) {
   return left < 0 ? ['r', 'ໝົດອາຍຸແລ້ວ', 'expired'] : left <= SOON ? ['a', `ໝົດອາຍຸໃນ ${left} ມື້`, 'soon'] : ['', '', 'ok'];
 }
 const medName = m => m ? [m.name, m.strength].filter(Boolean).join(' ') + (m.trade_name ? ` (${m.trade_name})` : '') : '-';
+/* ຊື່ດຽວກັນ ເຖິງຕົວພິມໃຫຍ່/ນ້ອຍ ຫຼື ຍະຫວ່າງຕ່າງກັນ. ຕ້ອງກົງກັບ index medicines_same_name ໃນ 008_medicine_photo.sql */
+const plain = s => s.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+const sameName = (name, id) => plain(name) && db.medicines.find(m => String(m.id) !== String(id || '') && plain(m.name) === plain(name));
 const place = b => { const d = by(db.districts, b.district_id); return `${b.village}, ${d?.name ?? '-'}, ${nm(db.provinces, d?.province_id)}`; };
 const TABLES = [['medicines', 'ຢາ'], ['owners', 'ເຈົ້າຂອງສັດ'], ['patients', 'ສັດແຕ່ລະໂຕ'], ['bills', 'ບັດປິ່ນປົວ'], ['preventions', 'ວັກຊີນ ແລະ ຖ່າຍພະຍາດ'], ['items', 'ລາຍການຢາໃນບິນ'], ['animals', 'ຊະນິດສັດ'], ['provinces', 'ແຂວງ'], ['districts', 'ເມືອງ'], ['options', 'ຕົວເລືອກ'], ['movements', 'ປະຫວັດສະຕັອກ (200 ຫຼ້າສຸດ)']];
 const eq = (f, v) => !f || String(v) === String(f);
@@ -241,7 +264,7 @@ const VIEWS = {
     const f = filters, rows = db.medicines.filter(m => (!f.mq || has(`${m.name} ${m.trade_name} ${m.lot_no} ${m.code}`, f.mq)) && eq(f.ms, level(m)) && eq(f.mc, m.category_id));
     return top('ຈັດການຂໍ້ມູນຢາ', 'edit-med', 'ເພີ່ມຢາໃໝ່', 'success') + card(`<div class="cols3">${pick('ms', Object.entries(LEVEL).map(([id, name]) => ({ id, name })), '-- ທຸກສະຖານະ Stock --')}${pick('mc', opts('category'), '-- ທຸກໝວດໝູ່ --')}${search('mq', 'ຄົ້ນຫາຊື່ຢາ...')}</div>`) +
       card(table([['ID'], ['ຊື່ຢາ'], ['ໝວດໝູ່ / ປະເພດ'], ['ລາຄາ'], ['ຈຳນວນ'], ['ສະຖານະ'], ['ວັນຜະລິດ'], ['ວັນໝົດອາຍຸ'], ['ຈັດການ', 'act']], rows.map(m => [`<b>${esc(m.code)}</b>`,
-        `<span>${esc(medName(m))}${m.lot_no ? `<small>Lot ${esc(m.lot_no)}</small>` : ''}${m.active ? '' : tag('', 'ປິດໃຊ້ງານ')}${m.instruction ? '' : '<small>ຂໍ້ກຳກັບການໃຊ້: UNVERIFIED</small>'}</span>`, esc(`${nm(db.options, m.category_id)} (${nm(db.options, m.type_id)})`), `<span class="nw">${money(m.price)} ກີບ</span>`, `<b>${esc(m.qty)}</b>`, badge(TONE[level(m)], LEVEL[level(m)]),
+        `<span class="withpic">${m.photo ? `<button type="button" class="pic" data-act="view-photo" data-id="${m.id}" aria-label="ເບິ່ງຮູບ ${esc(m.name)}"><img src="${esc(photoUrl(m.photo))}" alt="" loading="lazy"></button>` : `<i class="pic">${icon('pills')}</i>`}<span>${esc(medName(m))}${m.lot_no ? `<small>Lot ${esc(m.lot_no)}</small>` : ''}${m.active ? '' : tag('', 'ປິດໃຊ້ງານ')}${m.instruction ? '' : '<small>ຂໍ້ກຳກັບການໃຊ້: UNVERIFIED</small>'}</span></span>`, esc(`${nm(db.options, m.category_id)} (${nm(db.options, m.type_id)})`), `<span class="nw">${money(m.price)} ກີບ</span>`, `<b>${esc(m.qty)}</b>`, badge(TONE[level(m)], LEVEL[level(m)]),
         `<small class="nw">${esc(m.mfg_date || '-')}</small>`, `<span><small class="nw">${esc(m.exp_date || '-')}</small>${m.exp_date ? tag(...expiry(m)) : ''}</span>`, editDel('med', m.id)]), 'ບໍ່ພົບຢາ'), 'flush');
   },
   animal() {
@@ -361,6 +384,18 @@ function readVisit(fd) {
 }
 const RX = ['medicine_id', 'dose', 'route', 'times', 'start_date', 'end_date', 'qty', 'unit', 'lot_no', 'exp_date', 'advice'];
 const distOpts = (prov, val) => optionsOf(prov ? db.districts.filter(d => eq(prov, d.province_id)) : [], val, '-- ເລືອກເມືອງ --');
+const photoBox = src => src ? `<img src="${esc(src)}" alt="ຮູບຢາ">` : icon('pills');
+const photoField = m => `<div class="photo"><div class="pic big" id="shot">${photoBox(m.photo && photoUrl(m.photo))}</div><div><b>ຮູບຢາ</b> <span class="hint">(ບໍ່ໃສ່ກໍ່ໄດ້)</span><div class="quick"><label class="file">${icon('camera')}ເລືອກຮູບ<input type="file" name="file" accept="image/*"></label>${btn('rm-photo', '', 'ເອົາຮູບອອກ', 'bad')}</div><input type="hidden" name="photo" value="${esc(m.photo)}"></div></div>`;
+let shotUrl = '';
+function showShot(form) {
+  const f = form.elements, file = f.file.files[0]; URL.revokeObjectURL(shotUrl); shotUrl = file ? URL.createObjectURL(file) : '';
+  const src = shotUrl || (f.photo.value && photoUrl(f.photo.value));
+  $('shot').innerHTML = photoBox(src); form.querySelector('[data-act=rm-photo]').hidden = !src;
+}
+function showSame(name) {
+  const box = $('same'), m = sameName(name, box.dataset.self);
+  box.innerHTML = m ? `<div class="note samemed">${m.photo ? `<span class="pic"><img src="${esc(photoUrl(m.photo))}" alt=""></span>` : ''}<div><b>ມີຢານີ້ຢູ່ໃນຮ້ານແລ້ວ</b><p>${esc(m.code)} ${esc(medName(m))} · ຍັງເຫຼືອ ${esc(m.qty)}${m.active ? '' : ' · ປິດໃຊ້ງານຢູ່'}</p><p>ຊື່ດຽວກັນຖືວ່າເປັນຢາຊະນິດດຽວກັນ, ເພີ່ມຊ້ຳບໍ່ໄດ້. ຖ້າຄວາມແຮງຕ່າງກັນ ໃຫ້ຂຽນຄວາມແຮງໃສ່ໃນຊື່ນຳ.</p>${btn('open-same', m.id, 'ເປີດຢານີ້ເພື່ອປັບຈຳນວນ')}</div></div>` : '';
+}
 const EDIT = {
   patient(id, ownerId) {
     const p = by(db.patients, id) || {}, o = by(db.owners, p.owner_id || ownerId);
@@ -389,8 +424,18 @@ const EDIT = {
   },
   med(id) {
     const m = by(db.medicines, id) || { active: true };
-    openForm('ຈັດການຂໍ້ມູນຢາ' + (id ? ' ' + m.code : ''), `<div class="grid">${field('name', 'ຊື່ສາມັນ (Generic name)', m.name, 'required maxlength="200"', 'full')}${field('trade_name', 'ຊື່ການຄ້າ (Trade name)', m.trade_name, 'maxlength="200"')}${field('strength', 'ຄວາມແຮງ (ຖ້າຍັງບໍ່ມີໃນຊື່)', m.strength, 'maxlength="120" placeholder="ເຊັ່ນ 250 mg ຫຼື 50 mg/mL"')}${select('category_id', 'ໝວດໝູ່', optionsOf(opts('category'), m.category_id, '-- ເລືອກໝວດໝູ່ --'))}${select('type_id', 'ປະເພດ', optionsOf(opts('medtype'), m.type_id, '-- ເລືອກປະເພດ --'))}${field('price', 'ລາຄາ (ກີບ)', m.price, 'type="number" min="0" step="any" required')}${field('qty', 'ຈຳນວນໃນ Stock', m.qty, 'type="number" min="0" step="any" required')}${area('instruction', 'ຂໍ້ກຳກັບການໃຊ້', m.instruction, 'rows="2" maxlength="2000" placeholder="ຂຽນຕາມສະຫຼາກຢາ ພ້ອມແຫຼ່ງອ້າງອີງ. ບໍ່ມີແຫຼ່ງອ້າງອີງ ໃຫ້ປະຫວ່າງ."')}${field('lot_no', 'ເລກລັອດ (Lot)', m.lot_no, 'maxlength="80"', 'full')}${field('mfg_date', 'ວັນຜະລິດ', m.mfg_date, 'type="date"')}${field('exp_date', 'ວັນໝົດອາຍຸ', m.exp_date, 'type="date"')}${check('is_public', 'ສະແດງຊື່ ແລະ ລາຄາໃນໜ້າສິນຄ້າ (ຕ້ອງເປີດຮ້ານເປັນສາທາລະນະກ່ອນ)', m.is_public)}${check('active', 'ໃຊ້ງານຢູ່', m.active)}</div>`,
-      fd => change(sb.rpc('save_medicine', { p: { ...Object.fromEntries(fd), id, prev_qty: m.qty ?? 0, is_public: fd.has('is_public'), active: fd.has('active') } })), { tone: 'success' });
+    openForm('ຈັດການຂໍ້ມູນຢາ' + (id ? ' ' + m.code : ''), `${photoField(m)}<div class="grid">${field('name', 'ຊື່ສາມັນ (Generic name)', m.name, 'required maxlength="200" autocomplete="off"', 'full')}<div id="same" class="full" role="status" data-self="${esc(id)}"></div>${field('trade_name', 'ຊື່ການຄ້າ (Trade name)', m.trade_name, 'maxlength="200"')}${field('strength', 'ຄວາມແຮງ (ຖ້າຍັງບໍ່ມີໃນຊື່)', m.strength, 'maxlength="120" placeholder="ເຊັ່ນ 250 mg ຫຼື 50 mg/mL"')}${select('category_id', 'ໝວດໝູ່', optionsOf(opts('category'), m.category_id, '-- ເລືອກໝວດໝູ່ --'))}${select('type_id', 'ປະເພດ', optionsOf(opts('medtype'), m.type_id, '-- ເລືອກປະເພດ --'))}${field('price', 'ລາຄາ (ກີບ)', m.price, 'type="number" min="0" step="any" required')}${field('qty', 'ຈຳນວນໃນ Stock', m.qty, 'type="number" min="0" step="any" required')}${area('instruction', 'ຂໍ້ກຳກັບການໃຊ້', m.instruction, 'rows="2" maxlength="2000" placeholder="ຂຽນຕາມສະຫຼາກຢາ ພ້ອມແຫຼ່ງອ້າງອີງ. ບໍ່ມີແຫຼ່ງອ້າງອີງ ໃຫ້ປະຫວ່າງ."')}${field('lot_no', 'ເລກລັອດ (Lot)', m.lot_no, 'maxlength="80"', 'full')}${field('mfg_date', 'ວັນຜະລິດ', m.mfg_date, 'type="date"')}${field('exp_date', 'ວັນໝົດອາຍຸ', m.exp_date, 'type="date"')}${check('is_public', 'ສະແດງຊື່, ຮູບ ແລະ ລາຄາໃນໜ້າສິນຄ້າ (ຕ້ອງເປີດຮ້ານເປັນສາທາລະນະກ່ອນ)', m.is_public)}${check('active', 'ໃຊ້ງານຢູ່', m.active)}</div>`,
+      async fd => {
+        const { file, ...row } = Object.fromEntries(fd), old = m.photo || '';
+        if (sameName(row.name, id)) { showSame(row.name); throw new Error('ບັນທຶກບໍ່ໄດ້: ມີຢາຊື່ນີ້ຢູ່ແລ້ວ'); }
+        const added = file.size ? await uploadPhoto(file) : '';
+        if (added) row.photo = added;
+        try { await run(sb.rpc('save_medicine', { p: { ...row, id, prev_qty: m.qty ?? 0, is_public: fd.has('is_public'), active: fd.has('active') } })); }
+        catch (x) { dropPhoto(added); throw x; }
+        if (old !== row.photo) dropPhoto(old);
+        await Promise.all([loadShop(), loadPublic()]); draw();
+      }, { tone: 'success' });
+    showShot($('dlg').querySelector('form'));
   },
   animal(id) {
     const a = by(db.animals, id) || {};
@@ -423,7 +468,7 @@ const DEL = {
     openId = ''; await loadShop(); draw();
   }],
   prevention: ['ທ່ານຕ້ອງການລົບບັນທຶກນີ້ແມ່ນບໍ່?', id => change(sb.from('preventions').delete().eq('id', id))],
-  med: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນຢານີ້ແມ່ນບໍ່? ປະຫວັດ Stock ຂອງມັນຈະຖືກລົບນຳ. ຢາທີ່ມີໃນບັດປິ່ນປົວແລ້ວລົບບໍ່ໄດ້, ໃຫ້ປິດ "ໃຊ້ງານຢູ່" ແທນ.', id => change(sb.from('medicines').delete().eq('id', id))],
+  med: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນຢານີ້ແມ່ນບໍ່? ປະຫວັດ Stock ຂອງມັນຈະຖືກລົບນຳ. ຢາທີ່ມີໃນບັດປິ່ນປົວແລ້ວລົບບໍ່ໄດ້, ໃຫ້ປິດ "ໃຊ້ງານຢູ່" ແທນ.', async id => { const { photo } = by(db.medicines, id); await run(sb.from('medicines').delete().eq('id', id)); dropPhoto(photo); await loadShop(); draw(); }],
   prov: ['ທ່ານຕ້ອງການລົບແຂວງນີ້ແມ່ນບໍ່?', id => change(sb.from('provinces').delete().eq('id', id))],
   animal: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນສັດນີ້ແມ່ນບໍ່?', id => change(sb.from('animals').delete().eq('id', id))], dist: ['ທ່ານຕ້ອງການລົບເມືອງນີ້ແມ່ນບໍ່?', id => change(sb.from('districts').delete().eq('id', id))],
   option: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນນີ້ແມ່ນບໍ່?', id => change(sb.from('options').delete().eq('id', id))],
@@ -579,6 +624,9 @@ document.addEventListener('click', async e => {
   else if (act === 'print-bill') receiptForm(id);
   else if (act === 'add-fee') { $('fees').insertAdjacentHTML('beforeend', feeRow()); $('fees').lastElementChild.querySelector('input').focus(); }
   else if (act === 'rm-fee') { const form = b.form; b.closest('.fee').remove(); showTotal(form); }
+  else if (act === 'view-photo') { const m = by(db.medicines, id); openForm(medName(m), `<img class="full-photo" src="${esc(photoUrl(m.photo))}" alt="${esc(m.name)}">`, null, { tone: 'success' }); }
+  else if (act === 'rm-photo') { const f = b.form.elements; f.file.value = f.photo.value = ''; showShot(b.form); f.file.focus(); }
+  else if (act === 'open-same') { EDIT.med(id); $('dlg').querySelector('[name=qty]').focus(); }
   else if (act === 'csv') csv(id);
   else if (verb === 'edit') EDIT[what](id, kind);
   else if (verb === 'del') openForm('ຢືນຢັນການລົບ', `<p>${DEL[what][0]}</p>`, () => DEL[what][1](id), { size: 'sm', tone: 'danger', ok: 'ລົບ' });
@@ -626,6 +674,8 @@ document.addEventListener('change', e => {
   }
 });
 document.addEventListener('input', e => { if (e.target.name === 'qty' && e.target.closest('.rx')) showLeft(); else if (e.target.form?.elements.paper) showTotal(e.target.form); });
+document.addEventListener('input', e => { if (e.target.name === 'name' && e.target.closest('dialog') && $('same')) showSame(e.target.value); });
+document.addEventListener('change', e => { if (e.target.name === 'file') showShot(e.target.form); });
 /* ຟອມຍາວ: ກົດ Esc ບໍ່ໃຫ້ປິດ ເພື່ອບໍ່ໃຫ້ຂໍ້ມູນທີ່ພິມແລ້ວເສຍ */
 $('dlg').addEventListener('cancel', e => { if (e.target === $('dlg') && $('dlg').className === 'xl' && onSave) { e.preventDefault(); toast('ກົດ "ຍົກເລີກ" ຖ້າຕ້ອງການປິດໂດຍບໍ່ບັນທຶກ'); } });
 addEventListener('hashchange', () => { if ($('dlg').open) $('dlg').close(); draw(); scrollTo(0, 0); });
