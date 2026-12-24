@@ -311,3 +311,10 @@ body:has(#app) footer{background:#fff;color:var(--soft);border-color:#e9ebf3}
 .dash .kpi span,.dash .kpi b,.dash .kpi small{color:var(--k)}
 .dash .kpi span{font-size:17px}.dash .kpi b{font-size:40px}.dash .kpi small{font-weight:500}
 @media(max-width:640px){.dash .kpi span{font-size:16px}.dash .kpi b{font-size:32px}}
+/* ---------- ການເງິນແຕ່ລະມື້ ---------- */
+.dash .cash>.top{margin:8px 0 16px}.cash #cashhead{font-size:21px;color:var(--navy);scroll-margin-top:16px}
+.cash .tools{align-items:center}.cash .tools input{width:auto}
+.kpi.three{grid-template-columns:repeat(3,minmax(0,1fr))}.dash .kpi.three b{font-size:clamp(24px,2.5vw,36px);overflow-wrap:anywhere}
+.plus{color:#00704e}.minus{color:#b3203f}.feed.scroll{max-height:330px;overflow-y:auto}.dash .feed li>span.nw{flex:none}
+.dash .cash .card{margin-bottom:20px}.dash .cash .cols75>.card{margin:0}
+@media(max-width:640px){.kpi.three{grid-template-columns:minmax(0,1fr)}.cash .tools,.cash .tools input{width:100%}.cash .tools button{flex:1}}
