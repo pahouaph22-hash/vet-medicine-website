@@ -178,7 +178,7 @@ const SEC = {
     return card(`<h3>ທີ່ຢູ່ເຈົ້າຂອງສັດ <small class="hint">ເລືອກກ່ອນກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່", ຟອມຈະບໍ່ຖາມຄືນ</small></h3><div class="cols3">${pick('bp', db.provinces, '-- ທຸກແຂວງ --')}${pick('bd', f.bp ? db.districts.filter(d => eq(f.bp, d.province_id)) : [], '-- ທຸກເມືອງ --')}${search('bv', 'ພິມຊື່ບ້ານ')}</div>`) +
       card(`<div class="find">${icon('magnifying-glass')}${search('hq', 'ພິມ ຊື່ສັດ, ຊື່ເຈົ້າຂອງ, ເບີໂທ, ລະຫັດ ຫຼື Microchip')}</div>`) +
       card(table([['ລະຫັດ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ກວດຄັ້ງຫຼ້າສຸດ'], ['ສະຖານະ'], ['', 'act']], rows.slice(0, 50).map(p => { const o = ownerOf(p), b = last.get(p.id); return [`<b>${esc(p.code)}</b>`, `<span><b>${esc(p.name)}</b><small>${esc(kindOf(p))}</small></span>`, `<span>${esc(o.name)}<small>${esc(o.phone || 'ບໍ່ມີເບີໂທ')}</small></span>`,
-        b ? `<span>${when(b.visit_at)}<small>${esc(b.diagnosis || b.symptoms)}</small></span>` : 'ຍັງບໍ່ເຄີຍກວດ', b ? badge('info', nm(db.options, b.status_id)) : '-', btn('open-patient', p.id, 'ເປີດປະຫວັດ', 'line')]; }), q ? 'ບໍ່ພົບສັດທີ່ຄົ້ນຫາ. ຖ້າມາຄັ້ງທຳອິດ ໃຫ້ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່".' : db.patients.length ? 'ບໍ່ມີສັດຢູ່ທີ່ຢູ່ນີ້. ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເພີ່ມ.' : 'ຍັງບໍ່ມີປະຫວັດ. ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເລີ່ມ.'), 'flush') +
+        b ? `<span>${when(b.visit_at)}<small>${esc(b.diagnosis || b.symptoms)}</small></span>` : 'ຍັງບໍ່ເຄີຍກວດ', b ? badge('info', nm(db.options, b.status_id)) : '-', btn('open-patient', p.id, 'ເປີດປະຫວັດ', 'line')]; }), q ? 'ບໍ່ພົບສັດທີ່ຄົ້ນຫາ. ຖ້າມາຄັ້ງທຳອິດ ໃຫ້ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່".' : db.patients.length ? 'ບໍ່ມີສັດຢູ່ທີ່ຢູ່ນີ້. ພິມຄົ້ນຫາເພື່ອຫາທຸກທີ່ຢູ່, ຫຼື ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເພີ່ມ.' : 'ຍັງບໍ່ມີປະຫວັດ. ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເລີ່ມ.'), 'flush') +
       (rows.length > 50 ? `<p>ສະແດງ 50 ຈາກ ${rows.length} ໂຕ. ພິມຄົ້ນຫາເພື່ອຫາໂຕອື່ນ.</p>` : '');
   },
   list() {
@@ -348,6 +348,12 @@ const EDIT = {
     if (id) return openForm('ແກ້ໄຂຂໍ້ມູນສັດ ' + p.code, '<p class="hint">ແກ້ຂໍ້ມູນເຈົ້າຂອງບ່ອນນີ້ ຈະປ່ຽນກັບສັດທຸກໂຕຂອງລາວ.</p>' + ownerBlock(o) + animalBlock(p) + block(3, 'ຂໍ້ມູນສຸຂະພາບທີ່ຕ້ອງຮູ້', healthFields(p)), async fd => {
       await run(sb.rpc('save_patient', { p: readPatient(Object.fromEntries(fd), p) })); await loadShop(); draw();
     }, { size: 'xl', icon: 'paw' });
+    /* ທີ່ຢູ່ຕ້ອງເລືອກໃນໜ້ານີ້ກ່ອນ, ຟອມຈຶ່ງບໍ່ຕ້ອງຖາມ */
+    const miss = o ? '' : !filters.bp ? 'bp' : !filters.bd ? 'bd' : !(filters.bv || '').trim() ? 'bv' : '';
+    if (miss) {
+      sec = 'find'; draw(false); const x = document.querySelector(`[data-f=${miss}]`); x.classList.add('need'); x.focus();
+      return toast({ bp: 'ເລືອກແຂວງກ່ອນ', bd: 'ເລືອກເມືອງກ່ອນ', bv: 'ພິມຊື່ບ້ານກ່ອນ' }[miss] + ' ແລ້ວກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່"');
+    }
     billOld = {};
     openForm('ເພີ່ມບັດປິ່ນປົວໃໝ່', ownerBlock(o) + animalBlock(p) + visitBlocks({}, p, null, 3) + people(), async fd => {
       const visit = readVisit(fd), saved = await run(sb.rpc('save_new_visit', { p: { patient: readPatient(visit, {}), visit } }));
@@ -488,7 +494,12 @@ document.addEventListener('click', async e => {
   else if (act === 'add-row') { $('rows').querySelector('.note')?.remove(); $('rows').insertAdjacentHTML('beforeend', medRow()); const row = $('rows').lastElementChild, start = row.querySelector('[name=start_date]'); if (start) { start.value = b.form.elements.visit_at.value.slice(0, 10); row.querySelector('select').focus(); } }
   else if (act === 'rm-row') { b.closest('.rx').remove(); showLeft(); }
   else if (act === 'edit-place') { const x = b.form; x.querySelector('.placeline').hidden = true; x.querySelector('.placebox').hidden = false; x.elements.village.focus(); }
-  else if (act === 'new-owner') { const x = b.form, f = x.elements; ['owner_id', 'owner_name', 'phone', 'village', 'province'].forEach(k => { f[k].value = ''; }); f.district_id.innerHTML = distOpts(''); x.querySelector('.placeline').hidden = true; x.querySelector('.placebox').hidden = false; showOwner(x); f.owner_name.focus(); }
+  else if (act === 'new-owner') {
+    const x = b.form, f = x.elements, ready = !!(filters.bd && (filters.bv || '').trim());
+    ['owner_id', 'owner_name', 'phone'].forEach(k => { f[k].value = ''; });
+    f.village.value = ready ? filters.bv.trim() : ''; f.province.value = ready ? filters.bp : ''; f.district_id.innerHTML = distOpts(f.province.value, ready ? filters.bd : '');
+    x.querySelector('.placetext').textContent = placeText(f); x.querySelector('.placeline').hidden = !ready; x.querySelector('.placebox').hidden = ready; showOwner(x); f.owner_name.focus();
+  }
   else if (act === 'in-days') { const f = b.form.elements; f.next_visit.value = new Date(Date.parse(f.visit_at.value.slice(0, 10)) + id * 864e5).toISOString().slice(0, 10); }
   else if (act === 'view-bill') viewBill(id);
   else if (act === 'csv') csv(id);
