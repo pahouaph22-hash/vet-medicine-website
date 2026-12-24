@@ -10,7 +10,7 @@ const when = (t, full) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Vie
 const sb = window.supabase.createClient(window.APP_CONFIG.url, window.APP_CONFIG.key);
 
 let user = null, info = { name: 'ລະບົບຄຸ້ມຄອງຂໍ້ມູນຢາ ແລະ ການປິ່ນປົວສັດ', phone: '' };
-let db = null, tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null, cashWeek = [];
+let db = null, tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null, cashWeek = [], logs = null, logMore = false;
 
 function toast(msg, ms = 3500) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms); }
 function explain(e) {
@@ -22,6 +22,8 @@ function explain(e) {
   if (c === '23505' && /medicines_same_name/.test(m)) return 'ມີຢາຊື່ນີ້ຢູ່ໃນຮ້ານແລ້ວ, ເປັນຢາຊະນິດດຽວກັນ. ເພີ່ມຊ້ຳບໍ່ໄດ້.';
   if (c === '23505') return 'ມີຊື່ນີ້ຢູ່ແລ້ວ';
   if (c === '23514') return /mfg_date|medicines_check/.test(m) ? 'ວັນໝົດອາຍຸຢູ່ກ່ອນວັນຜະລິດ' : 'ຂໍ້ມູນບໍ່ຖືກຕ້ອງ. ກະລຸນາກວດຄືນ.';
+  if (/Database error saving new user/i.test(m)) return 'ລະຫັດເຊີນບໍ່ຖືກຕ້ອງ, ໃຊ້ແລ້ວ ຫຼື ໝົດອາຍຸ. ໃຫ້ຂໍລະຫັດໃໝ່ຈາກເຈົ້າຂອງຮ້ານ.';
+  if (/row-level security|permission denied/i.test(m)) return 'ບັນຊີຂອງທ່ານບໍ່ມີສິດເຮັດລາຍການນີ້. ກະລຸນາແຈ້ງເຈົ້າຂອງຮ້ານ.';
   if (/Invalid login/i.test(m)) return 'ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ';
   if (/already registered/i.test(m)) return 'ອີເມວນີ້ລົງທະບຽນແລ້ວ. ກະລຸນາເຂົ້າລະບົບ.';
   if (/not confirmed/i.test(m)) return 'ອີເມວຍັງບໍ່ໄດ້ຢືນຢັນ. ກະລຸນາເປີດອີເມວແລ້ວກົດລິ້ງຢືນຢັນ.';
@@ -36,8 +38,22 @@ async function run(query) {
   catch (e) { throw new Error(explain(e)); }
   finally { if (!--busy) $('busy').hidden = true; }
 }
-const loadShop = async () => { db = await run(sb.rpc('load_shop')); };
+const loadShop = async () => { db = await run(sb.rpc('load_shop')); logs = null; };
 const change = async query => { await run(query); await loadShop(); draw(); };
+
+/* ========== ເຈົ້າຂອງ ແລະ ພະນັກງານ ========== */
+/* ສິດແທ້ບັງຄັບຢູ່ໃນຖານຂໍ້ມູນ (010_staff_accounts.sql). ບ່ອນນີ້ພຽງແຕ່ເຊື່ອງປຸ່ມທີ່ໃຊ້ບໍ່ໄດ້. */
+const PERMS = [['stock', 'ເພີ່ມຢາ ແລະ ປັບ Stock'], ['med', 'ແກ້ຂໍ້ມູນຢາ (ຊື່, ລາຄາ, ຮູບ)'], ['bill', 'ການປິ່ນປົວ, ຈ່າຍຢາ ແລະ ໃບບິນ'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ'], ['setup', 'ສັດ, ແຂວງ/ເມືອງ ແລະ ການຕັ້ງຄ່າ'], ['del', 'ລົບຂໍ້ມູນ']];
+const isOwner = () => db.me.role === 'owner', may = k => db.me.can[k];
+const NEED = { med: 'med', bill: 'bill', patient: 'bill', prevention: 'bill', cash: 'cash', animal: 'setup', prov: 'setup', dist: 'setup', option: 'setup' };
+function allowed(act, id) {
+  const [verb, what] = act.split('-');
+  if (act === 'open-same') return may('stock') || may('med');
+  if (act === 'edit-med') return may('stock') || (id && may('med'));
+  if (act === 'print-bill') return may('bill');
+  return !['edit', 'del'].includes(verb) || !NEED[what] || (may(NEED[what]) && (verb === 'edit' || may('del')));
+}
+const gate = root => { if (db?.shop && !isOwner()) root.querySelectorAll('[data-act]').forEach(b => { if (!allowed(b.dataset.act, b.dataset.id)) b.remove(); }); };
 
 /* ========== ສ່ວນປະກອບ ========== */
 const tag = (c, t) => t ? `<span class="tag ${c}">${esc(t)}</span>` : '';
@@ -87,21 +103,41 @@ const dropPhoto = path => path ? photos.remove([path]).catch(() => {}) : null;
 
 /* ========== ໜ້າຂອງເວັບ ========== */
 const PAGES = {
-  login: () => authPage(false), register: () => authPage(true),
-  account: () => `<div class="page" style="max-width:720px"><h1>ບັນຊີຮ້ານ</h1><form data-form="shop" class="stackform">${field('name', 'ຊື່ຮ້ານ', db.shop.name, 'required maxlength="120"')}${field('phone', 'ເບີໂທ', db.shop.phone, 'type="tel" maxlength="40"')}${field('address', 'ທີ່ຢູ່', db.shop.address, 'maxlength="300"')}${err}<div><button class="main">ບັນທຶກ</button></div></form>
-    <section style="margin-top:48px"><h2>ເຄື່ອງມືເພີ່ມເຕີມ</h2><div class="tools">${TOOLS.filter(t => t[0] !== 'site' || db.admin).map(t => `<button type="button" data-tab="${t[0]}">${icon(t[2])}${t[1]}</button>`).join('')}</div></section>
-    <section style="margin-top:48px"><h2>ປ່ຽນລະຫັດຜ່ານ</h2><form data-form="password" class="stackform"><input type="hidden" autocomplete="username" value="${esc(user.email)}">${field('password', 'ລະຫັດຜ່ານໃໝ່', '', 'type="password" minlength="8" autocomplete="new-password" required')}${err}<div><button>ປ່ຽນລະຫັດຜ່ານ</button></div></form></section>
-    <section style="margin-top:48px"><p>ເຂົ້າລະບົບດ້ວຍ ${esc(user.email)}</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</section></div>`,
-  manage: () => `<div id="app"><aside id="side"><nav id="nav" aria-label="ລະບົບຈັດການ">${TABS.map(t => `<button type="button" data-tab="${t[0]}"${t[0] === tab ? ' aria-current="page"' : ''}>${icon(t[2])}${t[1]}${t[0] === 'med' && lowMeds().length ? ` <span class="badge danger" title="ຢາທີ່ເຫຼືອ ${LOW} ລົງມາ">${lowMeds().length}</span>` : ''}</button>`).join('')}</nav></aside><main class="work">${VIEWS[tab]()}</main></div>`
+  login: () => authPage('login'), register: () => authPage('register'), join: () => authPage('join'),
+  blocked: () => `<div class="page" style="max-width:560px"><h1>ບັນຊີນີ້ຖືກປິດຢູ່</h1><p>ເຈົ້າຂອງຮ້ານໄດ້ປິດບັນຊີພະນັກງານນີ້. ກະລຸນາຕິດຕໍ່ເຈົ້າຂອງຮ້ານເພື່ອເປີດຄືນ.</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</div>`,
+  account: () => isOwner() ? ownerPage() : staffPage(),
+  manage: () => `<div id="app"><aside id="side"><nav id="nav" aria-label="ລະບົບຈັດການ">${myTabs().map(t => `<button type="button" data-tab="${t[0]}"${t[0] === tab ? ' aria-current="page"' : ''}>${icon(t[2])}${t[1]}${t[0] === 'med' && lowMeds().length ? ` <span class="badge danger" title="ຢາທີ່ເຫຼືອ ${LOW} ລົງມາ">${lowMeds().length}</span>` : ''}</button>`).join('')}</nav></aside><main class="work">${VIEWS[tab]()}</main></div>`
 };
-function authPage(reg) {
-  return `<div class="page"><div class="auth"><div class="seg"><a href="#login"${reg ? '' : ' aria-current="page"'}>ເຂົ້າລະບົບ</a><a href="#register"${reg ? ' aria-current="page"' : ''}>ລົງທະບຽນ</a></div><form data-form="${reg ? 'register' : 'login'}">${reg ? field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}
-    ${field('email', 'ອີເມວ', '', 'type="email" required autocomplete="email"')}${field('password', reg ? 'ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 8 ຕົວ)' : 'ລະຫັດຜ່ານ', '', `type="password" required ${reg ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}`)}${err}<button class="main">${reg ? 'ລົງທະບຽນ' : 'ເຂົ້າລະບົບ'}</button></form></div></div>`;
+const ownerPage = () => `<div class="page" style="max-width:720px"><h1>ບັນຊີຮ້ານ</h1><form data-form="shop" class="stackform">${field('name', 'ຊື່ຮ້ານ', db.shop.name, 'required maxlength="120"')}${field('phone', 'ເບີໂທ', db.shop.phone, 'type="tel" maxlength="40"')}${field('address', 'ທີ່ຢູ່', db.shop.address, 'maxlength="300"')}${err}<div><button class="main">ບັນທຶກ</button></div></form>
+    ${staffSection()}
+    <section style="margin-top:48px"><h2>ເຄື່ອງມືເພີ່ມເຕີມ</h2><div class="tools">${TOOLS.filter(t => t[0] !== 'site' || db.admin).map(t => `<button type="button" data-tab="${t[0]}">${icon(t[2])}${t[1]}</button>`).join('')}</div></section>${passwordSection()}</div>`;
+const staffPage = () => `<div class="page" style="max-width:720px"><h1>ບັນຊີພະນັກງານ</h1>${card(`${factList([['ຊື່', db.me.name], ['ຮ້ານ', db.shop.name], ['ເບີໂທຮ້ານ', db.shop.phone], ['ທີ່ຢູ່ຮ້ານ', db.shop.address]])}<h3>ວຽກທີ່ເຈົ້າຂອງຮ້ານເປີດໃຫ້</h3><ul class="perms">${PERMS.map(([k, name]) => `<li>${may(k) ? tag('g', 'ເປີດ') : tag('r', 'ປິດ')} ${esc(name)}</li>`).join('')}</ul>`)}${passwordSection()}</div>`;
+const passwordSection = () => `<section style="margin-top:48px"><h2>ປ່ຽນລະຫັດຜ່ານ</h2><form data-form="password" class="stackform"><input type="hidden" autocomplete="username" value="${esc(user.email)}">${field('password', 'ລະຫັດຜ່ານໃໝ່', '', 'type="password" minlength="8" autocomplete="new-password" required')}${err}<div><button>ປ່ຽນລະຫັດຜ່ານ</button></div></form></section>
+    <section style="margin-top:48px"><p>ເຂົ້າລະບົບດ້ວຍ ${esc(user.email)}</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</section>`;
+/* ---------- ພະນັກງານ ---------- */
+const joinLink = code => `${location.origin}${location.pathname}#join=${code}`;
+function staffCard(s) {
+  const live = s.invite_code && Date.parse(s.invite_expires) > Date.now();
+  const invite = s.invite_code ? (live ? `<div class="invite"><p>ລະຫັດເຊີນ <b>${esc(s.invite_code)}</b><small>ໃຊ້ໄດ້ເທື່ອດຽວ, ຮອດ ${when(s.invite_expires, true)}</small></p>${btn('copy-invite', s.invite_code, icon('copy') + 'ສຳເນົາລິ້ງເຊີນ', 'line')}</div>` : '<p class="note">ລະຫັດເຊີນໝົດອາຍຸແລ້ວ. ກົດ "ອອກລະຫັດໃໝ່".</p>') : '';
+  const box = (col, label, on, cls = '') => `<label class="switch ${cls}"><input type="checkbox" role="switch" data-perm="${col}" data-id="${s.id}"${on ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+  return `<div class="card staff"><div class="top"><div><h3>${icon('user')}${esc(s.name)}</h3><p class="hint">${s.joined_at ? `ເຂົ້າລະບົບດ້ວຍ ${esc(s.email)}` : 'ຍັງບໍ່ໄດ້ລົງທະບຽນ'}</p></div>${box('active', s.active ? 'ບັນຊີເປີດຢູ່' : 'ບັນຊີປິດຢູ່', s.active, 'master')}</div>${invite}
+    <fieldset${s.active ? '' : ' disabled'}><legend>ວຽກທີ່ອະນຸຍາດໃຫ້ເຮັດ</legend>${PERMS.map(([k, name]) => box('p_' + k, name, s['p_' + k])).join('')}</fieldset>
+    <div class="tools">${s.joined_at ? btn('staff-log', s.name, icon('clock-rotate-left') + 'ເບິ່ງປະຫວັດ', 'line') + btn('new-invite', s.id, 'ລືມລະຫັດຜ່ານ? ອອກລະຫັດເຊີນໃໝ່', 'line') : (live ? '' : btn('new-invite', s.id, 'ອອກລະຫັດໃໝ່', 'line')) + btn('del-staff', s.id, icon('trash') + 'ຍົກເລີກການເຊີນ', 'bad')}</div></div>`;
+}
+const staffSection = () => `<section id="staff" style="margin-top:48px"><h2>ບັນຊີພະນັກງານ</h2><p class="hint">ພະນັກງານແຕ່ລະຄົນມີບັນຊີຂອງຕົນ. ພິມຊື່, ແລ້ວສົ່ງລິ້ງເຊີນໃຫ້ລາວລົງທະບຽນ. ຊື່ນີ້ຈະຕິດກັບທຸກລາຍການທີ່ລາວເຮັດ ແລະ ປ່ຽນບໍ່ໄດ້ພາຍຫຼັງ.</p>
+    <form data-form="staff" class="addstaff">${field('name', 'ຊື່ພະນັກງານ', '', 'required maxlength="120" autocomplete="off"')}<button class="main">${icon('user-plus')}ເພີ່ມພະນັກງານ</button>${err}</form>
+    ${db.staff.map(staffCard).join('') || '<div class="card none">ຍັງບໍ່ມີພະນັກງານ</div>'}</section>`;
+function authPage(kind) {
+  const reg = kind !== 'login', join = kind === 'join', seg = (k, t) => `<a href="#${k}"${k === kind ? ' aria-current="page"' : ''}>${t}</a>`, code = join ? location.hash.split('=')[1] || '' : '';
+  return `<div class="page"><div class="auth"><div class="seg">${seg('login', 'ເຂົ້າລະບົບ')}${seg('register', 'ເປີດຮ້ານໃໝ່')}${seg('join', 'ພະນັກງານໃໝ່')}</div><form data-form="${kind}">${kind === 'register' ? '<p class="hint">ສຳລັບເຈົ້າຂອງຮ້ານ. ພະນັກງານໃຫ້ກົດ "ພະນັກງານໃໝ່".</p>' + field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}
+    ${join ? '<p class="hint">ສຳລັບລົງທະບຽນເທື່ອທຳອິດ. ເທື່ອຕໍ່ໄປໃຫ້ກົດ "ເຂົ້າລະບົບ".</p>' + field('code', 'ລະຫັດເຊີນຈາກເຈົ້າຂອງຮ້ານ', code, 'required maxlength="12" autocomplete="off" autocapitalize="characters" class="codebox"') : ''}
+    ${field('email', 'ອີເມວ', '', 'type="email" required autocomplete="email"')}${field('password', reg ? 'ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 8 ຕົວ)' : 'ລະຫັດຜ່ານ', '', `type="password" required ${reg ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}`)}${err}<button class="main">${{ login: 'ເຂົ້າລະບົບ', register: 'ລົງທະບຽນ', join: 'ເຂົ້າຮ່ວມຮ້ານ' }[kind]}</button></form></div></div>`;
 }
 
 /* ========== ລະບົບຈັດການ (DBMS) ========== */
 /* 6 ເມນູ ແລະ ຂໍ້ຄວາມຕ່າງໆ ຕາມບົດຮຽນ, ບວກເມນູ ລາຍຮັບ-ລາຍຈ່າຍ */
-const TABS = [['dash', 'Dashboard ສະຫຼຸບ', 'chart-line'], ['bill', 'ຈັດການຂໍ້ມູນການປິ່ນປົວ', 'notes-medical'], ['med', 'ຈັດການຂໍ້ມູນຢາ', 'pills'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ', 'wallet'], ['animal', 'ຈັດການຂໍ້ມູນສັດ', 'hippo'], ['dist', 'ຈັດການແຂວງ/ເມືອງ', 'map-location-dot'], ['option', 'ການຕັ້ງຄ່າ', 'gears']];
+const TABS = [['dash', 'Dashboard ສະຫຼຸບ', 'chart-line'], ['bill', 'ຈັດການຂໍ້ມູນການປິ່ນປົວ', 'notes-medical'], ['med', 'ຈັດການຂໍ້ມູນຢາ', 'pills'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ', 'wallet'], ['animal', 'ຈັດການຂໍ້ມູນສັດ', 'hippo'], ['dist', 'ຈັດການແຂວງ/ເມືອງ', 'map-location-dot'], ['option', 'ການຕັ້ງຄ່າ', 'gears'], ['log', 'ປະຫວັດການແກ້ໄຂ', 'clock-rotate-left']];
+const TAB_NEED = { bill: 'bill', cash: 'cash', animal: 'setup', dist: 'setup', option: 'setup' }, myTabs = () => TABS.filter(t => !TAB_NEED[t[0]] || may(TAB_NEED[t[0]]));
 /* ສ່ວນທີ່ເວັບນີ້ເພີ່ມເອງ, ເປີດຈາກໜ້າບັນຊີຮ້ານ */
 const TOOLS = [['data', 'ຖານຂໍ້ມູນ ແລະ ດາວໂຫຼດ CSV', 'database'], ['site', 'ຊື່ເວັບ ແລະ ເບີໂທ', 'globe']];
 const KINDS = [['category', 'ໝວດໝູ່ຢາ', 'ຊື່ໝວດໝູ່'], ['medtype', 'ປະເພດຢາ', 'ຊື່ປະເພດ'], ['animaltype', 'ປະເພດສັດ', 'ຊື່ປະເພດ'], ['status', 'ສະຖານະການປິ່ນປົວ', 'ຊື່ສະຖານະ']];
@@ -187,7 +223,7 @@ function showKinds(open) {
   list.innerHTML = hits.map((n, i) => `<li role="option" id="kind${i}" aria-selected="false">${esc(n)}</li>`).join('') || '<li class="hint">ບໍ່ພົບປະເພດສັດນີ້</li>';
   list.hidden = !open; box.setAttribute('aria-expanded', open); box.removeAttribute('aria-activedescendant');
 }
-function setKind(v, open) { filters.bk = $('kind').value = v; $('bills').innerHTML = billRows(); showKinds(open); }
+function setKind(v, open) { filters.bk = $('kind').value = v; $('bills').innerHTML = billRows(); gate($('bills')); showKinds(open); }
 const SEC = {
   find() {
     const f = filters, q = f.hq, digits = String(q || '').replace(/\D/g, ''), last = new Map();
@@ -302,7 +338,7 @@ const VIEWS = {
     return `<div class="dash"><div class="top"><div><h2>ສະຫຼຸບຂໍ້ມູນ ແລະ ສະຖິຕິ</h2><p class="hint">${esc(db.shop.name)} · ຂໍ້ມູນວັນທີ ${esc(db.today)}</p></div></div>` +
       lowAlert() + card(`<div class="cols3">${pickBox('da', 'ເລືອກຂໍ້ມູນ ປະເພດສັດ:', opts('animaltype'), '-- ທຸກປະເພດສັດ --')}${pickBox('dc', 'ເລືອກຂໍ້ມູນ ໝວດໝູ່ຢາ:', opts('category'), '-- ທຸກໝວດໝູ່ຢາ --')}${pickBox('dt', 'ເລືອກຂໍ້ມູນ ປະເພດຢາ:', opts('medtype'), '-- ທຸກປະເພດຢາ --')}</div>`, 'filters') +
       `<div class="kpi">${kpi.map((k, i) => `<div class="${k[2]}"><i>${icon(k[3])}</i><span>${k[0]}</span><b>${k[1]}</b><small>${i ? `${share(k[1], meds.length)}% ຂອງຢາທັງໝົດ` : `${cats.length} ໝວດໝູ່`}</small>${cover(k[4], k[0])}</div>`).join('')}</div>
-      ${cashToday()}
+      ${may('cash') ? cashToday() : ''}
       <div class="cols75">${panel('ການປິ່ນປົວແຕ່ລະເດືອນ', `6 ເດືອນຫຼ້າສຸດ · ເດືອນນີ້ ${months[5].n} ຄັ້ງ`, (months.some(m => m.n) ? `<ul class="keys row">${st.map(s => key(s.color, s.name, months.reduce((n, m) => n + (m.by[s.id] || 0), 0))).join('')}</ul>` : '') + plot('chartVisits', months.map(m => [m.name, m.n])))}
       ${panel('ສະຖິຕິຜົນການປິ່ນປົວສັດ', 'ຈຳນວນຄັ້ງ ແຍກຕາມສະຖານະ', total ? `<div class="ring">${plot('chartTreatment', st.map(s => [s.name, s.n]))}<p><b>${total}</b>ຄັ້ງ</p></div><ul class="keys">${st.map(s => key(s.color, s.name, s.n, total)).join('')}</ul>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>')}</div>
       <div class="cols75">${panel('ສະຖານະຄັງຢາ (Stock Level)', 'ຈຳນວນລາຍການຢາ ແຍກຕາມໝວດໝູ່', `<ul class="keys row">${key(STOCK.g, 'ຢາຍັງພຽງພໍ', lv.g)}${key(STOCK.a, 'ຢາໃກ້ໝົດ', lv.a)}${key(STOCK.r, 'ຢາໝົດແລ້ວ', lv.r)}</ul>${plot('chartStock', cats.map(c => [c.name, c.all]), ` style="height:${Math.max(120, cats.length * 44 + 36)}px"`)}`)}
@@ -318,10 +354,10 @@ const VIEWS = {
   },
   med() {
     const f = filters, rows = db.medicines.filter(m => (!f.mq || has(`${m.name} ${m.trade_name} ${m.lot_no} ${m.code}`, f.mq)) && eq(f.ms, level(m)) && eq(f.mc, m.category_id));
-    return top('ຈັດການຂໍ້ມູນຢາ', 'edit-med', 'ເພີ່ມຢາໃໝ່', 'success') + lowAlert() + card(`<div class="cols3">${pick('ms', Object.entries(LEVEL).map(([id, name]) => ({ id, name })), '-- ທຸກສະຖານະ Stock --')}${pick('mc', opts('category'), '-- ທຸກໝວດໝູ່ --')}${search('mq', 'ຄົ້ນຫາຊື່ຢາ...')}</div>`) +
+    return top('ຈັດການຂໍ້ມູນຢາ', 'edit-med', 'ເພີ່ມຢາໃໝ່', 'success') + (may('stock') ? '' : '<p class="note">ບັນຊີພະນັກງານນີ້ເພີ່ມຢາ ຫຼື ປັບຈຳນວນ Stock ບໍ່ໄດ້. ເຈົ້າຂອງຮ້ານເປີດສິດໃຫ້ໄດ້ທີ່ໜ້າ "ບັນຊີຮ້ານ".</p>') + lowAlert() + card(`<div class="cols3">${pick('ms', Object.entries(LEVEL).map(([id, name]) => ({ id, name })), '-- ທຸກສະຖານະ Stock --')}${pick('mc', opts('category'), '-- ທຸກໝວດໝູ່ --')}${search('mq', 'ຄົ້ນຫາຊື່ຢາ...')}</div>`) +
       card(table([['ID'], ['ຊື່ຢາ'], ['ໝວດໝູ່ / ປະເພດ'], ['ລາຄາ'], ['ຈຳນວນ'], ['ສະຖານະ'], ['ວັນຜະລິດ'], ['ວັນໝົດອາຍຸ'], ['ຈັດການ', 'act']], rows.map(m => [`<b>${esc(m.code)}</b>`,
         `<span class="withpic">${m.photo ? `<button type="button" class="pic" data-act="view-photo" data-id="${m.id}" aria-label="ເບິ່ງຮູບ ${esc(m.name)}"><img src="${esc(photoUrl(m.photo))}" alt="" loading="lazy"></button>` : `<i class="pic">${icon('pills')}</i>`}<span>${esc(medName(m))}${m.lot_no ? `<small>Lot ${esc(m.lot_no)}</small>` : ''}${m.active ? '' : tag('', 'ປິດໃຊ້ງານ')}${m.instruction ? '' : '<small>ຂໍ້ກຳກັບການໃຊ້: UNVERIFIED</small>'}</span></span>`, esc(`${nm(db.options, m.category_id)} (${nm(db.options, m.type_id)})`), `<span class="nw">${money(m.price)} ກີບ</span>`, `<b>${esc(m.qty)}</b>`, badge(TONE[level(m)], LEVEL[level(m)]),
-        `<small class="nw">${esc(m.mfg_date || '-')}</small>`, `<span><small class="nw">${esc(m.exp_date || '-')}</small>${m.exp_date ? tag(...expiry(m)) : ''}</span>`, editDel('med', m.id)]), 'ບໍ່ພົບຢາ'), 'flush');
+        `<small class="nw">${esc(m.mfg_date || '-')}</small>`, `<span><small class="nw">${esc(m.exp_date || '-')}</small>${m.exp_date ? tag(...expiry(m)) : ''}</span>`, iconBtn('stock-log', m.id, 'clock-rotate-left', 'ປະຫວັດ Stock', 'info') + editDel('med', m.id)]), 'ບໍ່ພົບຢາ'), 'flush');
   },
   cash: () => cashPage(),
   animal() {
@@ -341,16 +377,66 @@ const VIEWS = {
       table([['ID'], ['ຊື່ສະຖານະ'], ['ເງື່ອນໄຂ']], [['SS-001', 'g', `ຈຳນວນຫຼາຍກວ່າ ${LOW}`], ['SS-002', 'a', `ຈຳນວນ ${LOW} ລົງມາ`], ['SS-003', 'r', 'ຈຳນວນ 0']].map(r => [`<b>${r[0]}</b>`, badge(TONE[r[1]], LEVEL[r[1]]), r[2]])))}</div>`;
   },
   data: () => top('ຖານຂໍ້ມູນ') + '<p>ດາວໂຫຼດແຕ່ລະຕາຕະລາງເປັນ CSV ເພື່ອສຳຮອງ ຫຼື ເປີດໃນ Excel.</p>' + card(table([['ຕາຕະລາງ'], ['ຈຳນວນແຖວ', 'n'], ['', 'act']], TABLES.map(t => [`<b>${t[1]}</b>`, db[t[0]].length, btn('csv', t[0], icon('download') + 'ດາວໂຫຼດ CSV', 'line')])), 'flush') +
-    card('<h3>ປະຫວັດສະຕັອກຫຼ້າສຸດ</h3>' + table([['ເວລາ'], ['ຢາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ເຫດຜົນ']], db.movements.slice(0, 50).map(m => [when(m.created_at, true), `<b>${esc(nm(db.medicines, m.medicine_id))}</b>`, (m.qty > 0 ? '+' : '') + esc(m.qty), esc(m.reason)]))),
+    card('<h3>ປະຫວັດສະຕັອກຫຼ້າສຸດ</h3>' + table([['ເວລາ'], ['ຢາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ລາຍລະອຽດ'], ['ບັນຊີ']], db.movements.slice(0, 50).map(m => [when(m.created_at, true), `<b>${esc(nm(db.medicines, m.medicine_id))}</b>`, (m.qty > 0 ? '+' : '') + esc(m.qty), moveText(m), esc(m.actor_name || '-')]))),
+  log: () => logPage(),
   site: () => top('ຊື່ເວັບ ແລະ ເບີໂທ') + `<form data-form="site" class="card grid">${field('name', 'ຊື່ເວັບໄຊ', info.name, 'required maxlength="120"', 'full')}${field('phone', 'ເບີໂທ (ສະແດງຢູ່ລຸ່ມສຸດຂອງເວັບ)', info.phone, 'type="tel"', 'full')}<div class="full">${err}<button class="main">ບັນທຶກ</button></div></form>`
 };
+
+/* ========== ປະຫວັດການແກ້ໄຂ ========== */
+const moveText = m => `<span>${esc(m.reason)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span>`;
+async function stockLog(id) {
+  const m = by(db.medicines, id), rows = await run(sb.from('stock_movements').select('*').eq('medicine_id', id).order('id', { ascending: false }).limit(200));
+  openForm('ປະຫວັດ Stock: ' + medName(m), `<p class="hint">ຍັງເຫຼືອ ${esc(m.qty)}. ສະແດງ 200 ຄັ້ງຫຼ້າສຸດ. ລາຍການກ່ອນມີບັນຊີພະນັກງານ ບໍ່ມີຊື່ຜູ້ເຮັດ.</p>` + table([['ເວລາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ບັນຊີ'], ['ລາຍລະອຽດ']], rows.map(x => [`<span class="nw">${when(x.created_at, true)}</span>`, `<b class="nw ${x.qty > 0 ? 'plus' : 'minus'}">${x.qty > 0 ? '+' : ''}${esc(x.qty)}</b>`, `<b>${esc(x.actor_name || '-')}</b>`, moveText(x)]), 'ຍັງບໍ່ມີການເຄື່ອນໄຫວ'), null, { size: 'lg', tone: 'info', icon: 'clock-rotate-left' });
+}
+const LOG_TABLES = { medicines: 'ຢາ', bills: 'ບັດປິ່ນປົວ', patients: 'ຂໍ້ມູນສັດປ່ວຍ', owners: 'ເຈົ້າຂອງສັດ', preventions: 'ວັກຊີນ / ຖ່າຍພະຍາດ', cash_entries: 'ລາຍຮັບ-ລາຍຈ່າຍ', animals: 'ຊະນິດສັດ', options: 'ຕົວເລືອກ', provinces: 'ແຂວງ', districts: 'ເມືອງ', shops: 'ຂໍ້ມູນຮ້ານ', shop_staff: 'ບັນຊີພະນັກງານ' };
+const LOG_ACTS = { add: ['success', 'ເພີ່ມ'], edit: ['warning', 'ແກ້ໄຂ'], delete: ['danger', 'ລົບ'], stock: ['info', 'ປັບ Stock'] };
+const COLS = { code: 'ລະຫັດ', name: 'ຊື່', trade_name: 'ຊື່ການຄ້າ', strength: 'ຄວາມແຮງ', category_id: 'ໝວດໝູ່', type_id: 'ປະເພດ', price: 'ລາຄາ', qty: 'ຈຳນວນ', instruction: 'ຂໍ້ກຳກັບການໃຊ້', lot_no: 'Lot', mfg_date: 'ວັນຜະລິດ', exp_date: 'ວັນໝົດອາຍຸ', active: 'ໃຊ້ງານຢູ່', photo: 'ຮູບ',
+  visit_at: 'ວັນທີກວດ', status_id: 'ສະຖານະ', symptoms: 'ອາການ', duration: 'ເປັນມາແລ້ວ', current_meds: 'ຢາທີ່ກຳລັງໃຊ້', weight: 'ນ້ຳໜັກ (kg)', temp: 'ອຸນຫະພູມ (°C)', pulse: 'ຊີບພະຈອນ', resp: 'ການຫາຍໃຈ', exam: 'ຜົນກວດຮ່າງກາຍ', lab: 'ຜົນຫ້ອງທົດລອງ', diagnosis: 'ການວິນິດໄສ', treatment: 'ວິທີປິ່ນປົວ', result: 'ຜົນການປິ່ນປົວ', vet_name: 'ສັດຕະວະແພດ / ຜູ້ໃຫ້', prescriber: 'ຜູ້ສັ່ງຢາ', dispenser: 'ຜູ້ຈ່າຍຢາ', next_visit: 'ນັດຄັ້ງຕໍ່ໄປ', drug_response: 'ຜົນຕອບສະໜອງຕໍ່ຢາ', side_effects: 'ອາການຂ້າງຄຽງ', home_care: 'ການດູແລຢູ່ເຮືອນ', receipt: 'ໃບບິນ', rx: 'ຢາທີ່ຈ່າຍ',
+  owner_name: 'ເຈົ້າຂອງ', owner_id: 'ເຈົ້າຂອງ', patient_id: 'ສັດ', animal_id: 'ຊະນິດສັດ', phone: 'ເບີໂທ', address: 'ທີ່ຢູ່', village: 'ບ້ານ', district_id: 'ເມືອງ', province_id: 'ແຂວງ', breed: 'ສາຍພັນ', sex: 'ເພດ', neutered: 'ການຕອນ', birth_date: 'ວັນເກີດ', birth_estimated: 'ອາຍຸໂດຍປະມານ', color: 'ສີ', microchip: 'Microchip', history: 'ປະຫວັດພະຍາດ', allergies: 'ການແພ້ຢາ', kind: 'ປະເພດລາຍການ', given_on: 'ວັນທີໃຫ້', next_on: 'ຄັ້ງຕໍ່ໄປ', day: 'ວັນທີ', amount: 'ຈຳນວນເງິນ', note: 'ໝາຍເຫດ', joined_at: 'ລົງທະບຽນເມື່ອ', ...Object.fromEntries(PERMS.map(([k, name]) => ['p_' + k, 'ສິດ: ' + name])) };
+const LOG_KINDS = { in: 'ລາຍຮັບ', out: 'ລາຍຈ່າຍ', ...PREVENT, ...Object.fromEntries(KINDS.map(k => [k[0], k[1]])) };
+function logValue(col, v) {
+  if (v === null || v === undefined || v === '') return '(ຫວ່າງ)';
+  if (typeof v === 'boolean') return v ? 'ເປີດ' : 'ປິດ';
+  if (col === 'photo') return 'ມີຮູບ';
+  if (col === 'receipt') return [...(v.fees || []).map(f => `${f.name} ${money(f.amount)}`), ...(v.prices || []).map(p => `${nm(db.medicines, p.medicine_id)} ${money(p.price)}/ໜ່ວຍ`), v.discount ? `ສ່ວນຫຼຸດ ${money(v.discount)}` : ''].filter(Boolean).join('\n');
+  if (['price', 'amount'].includes(col)) return money(v) + ' ກີບ';
+  if (['visit_at', 'joined_at'].includes(col)) return when(v, true);
+  return { kind: LOG_KINDS, sex: SEX, neutered: NEUTER }[col]?.[v] ?? String(v);
+}
+function logDetail(l) {
+  const keys = Object.keys(COLS).filter(k => k in l.changes), val = (k, i) => esc(logValue(k, l.changes[k][i]));
+  const lines = keys.map(k => `<li><b>${COLS[k]}:</b> ${l.action === 'add' ? val(k, 1) : l.action === 'delete' ? val(k, 0) : `<del>${val(k, 0)}</del> <span aria-label="ປ່ຽນເປັນ">→</span> <ins>${val(k, 1)}</ins>`}</li>`).join('');
+  const list = lines && `<ul class="diff">${lines}</ul>`;
+  return (l.note ? `<p class="lognote">${esc(l.note)}</p>` : '') + (['add', 'delete'].includes(l.action) && keys.length > 3 ? `<details><summary>ເບິ່ງຂໍ້ມູນ ${keys.length} ຊ່ອງ</summary>${list}</details>` : list);
+}
+const LOG_PAGE = 50;
+async function loadLogs(more) {
+  const f = filters, was = more ? logs : [];
+  let q = sb.from('activity_log').select('*').order('id', { ascending: false }).limit(LOG_PAGE + 1);
+  if (was.length) q = q.lt('id', was.at(-1).id);
+  if (f.lw) q = q.eq('actor_name', f.lw);
+  if (f.lt) q = q.eq('table_name', f.lt);
+  if (f.ld) q = q.gte('at', f.ld + 'T00:00:00+07:00').lte('at', f.ld + 'T23:59:59.999+07:00');
+  const key = JSON.stringify([f.lw, f.lt, f.ld]), rows = await run(q);
+  if (key !== JSON.stringify([f.lw, f.lt, f.ld])) return; // ປ່ຽນຕົວກອງໃນລະຫວ່າງໂຫຼດ
+  logMore = rows.length > LOG_PAGE; logs = [...was, ...rows.slice(0, LOG_PAGE)];
+  if ($('logs')) { $('logs').innerHTML = logRows(); }
+}
+const logRows = () => !logs ? '<div class="none">ກຳລັງໂຫຼດ...</div>' : table([['ເວລາ'], ['ບັນຊີ'], ['ເຮັດຫຍັງ'], ['ລາຍລະອຽດ']], logs.map(l => [`<span class="nw">${when(l.at, true)}</span>`, `<span><b>${esc(l.actor_name)}</b><small>${{ owner: 'ເຈົ້າຂອງ', staff: 'ພະນັກງານ', system: 'ອັດຕະໂນມັດ' }[l.actor_role]}</small></span>`,
+  `<span>${badge(...LOG_ACTS[l.action])}<small>${esc(LOG_TABLES[l.table_name] || l.table_name)}</small><b>${esc(l.label)}</b></span>`, `<div class="logbox">${logDetail(l) || '-'}</div>`]), 'ຍັງບໍ່ມີປະຫວັດ') + (logMore ? `<p class="more">${btn('more-logs', '', 'ເບິ່ງເພີ່ມ', 'line')}</p>` : '');
+function logPage() {
+  if (!logs) loadLogs().catch(x => toast(x.message));
+  const names = ['ເຈົ້າຂອງຮ້ານ', ...db.staff.map(s => s.name), 'ລະບົບ'].map(n => ({ id: n, name: n }));
+  return top('ປະຫວັດການແກ້ໄຂ') + `<p class="hint gapb">${isOwner() ? 'ທຸກການເພີ່ມ, ແກ້ໄຂ ແລະ ລົບ ພ້ອມຊື່ບັນຊີທີ່ເຮັດ. ບໍ່ມີໃຜແກ້ ຫຼື ລົບປະຫວັດນີ້ໄດ້.' : 'ສິ່ງທີ່ບັນຊີຂອງທ່ານໄດ້ເຮັດ. ເຈົ້າຂອງຮ້ານກໍ່ເຫັນລາຍການນີ້.'}</p>` +
+    card(`<div class="cols3">${isOwner() ? pick('lw', names, '-- ທຸກບັນຊີ --') : ''}${pick('lt', Object.entries(LOG_TABLES).map(([id, name]) => ({ id, name })), '-- ທຸກຂໍ້ມູນ --')}<input type="date" data-f="ld" value="${esc(filters.ld)}" max="${esc(db.today)}" aria-label="ວັນທີ"></div>`) + `<div id="logs" class="card flush">${logRows()}</div>`;
+}
 
 /* ========== ຟອມ ========== */
 function openForm(title, body, save, o = {}) {
   const d = $('dlg'), tone = o.tone || 'primary'; d.className = o.size || '';
   d.innerHTML = `<form><div class="mhead ${tone}"><h2>${o.icon ? icon(o.icon) : ''}${esc(title)}</h2><button type="button" data-act="close" class="x" aria-label="ປິດ">${icon('xmark')}</button></div><div class="mbody">${body}${err}</div>
     <div class="mfoot">${btn('close', '', save ? 'ຍົກເລີກ' : 'ອັດ', 'secondary')}${save ? `<button class="main ${tone}">${o.ok || 'ບັນທຶກ'}</button>` : ''}</div></form>`;
-  onSave = save; if (!d.open) d.showModal();
+  gate(d); onSave = save; if (!d.open) d.showModal();
 }
 const upsert = (name, id, row) => id ? sb.from(name).update(row).eq('id', id) : sb.from(name).insert(row);
 let billOld = {};
@@ -448,6 +534,12 @@ function showShot(form) {
   const src = shotUrl || (f.photo.value && photoUrl(f.photo.value));
   $('shot').innerHTML = photoBox(src); form.querySelector('[data-act=rm-photo]').hidden = !src;
 }
+/* ຈຳນວນປ່ຽນເມື່ອໃດ ຕ້ອງຂຽນລາຍລະອຽດສະເໝີ */
+function showNote(form) {
+  const box = form.querySelector('.stocknote'), f = form.elements, d = Math.round((Number(f.qty.value) - Number(box.dataset.was)) * 1000) / 1000;
+  box.hidden = !d; f.note.required = !!d; f.note.disabled = !d;
+  box.querySelector('b').textContent = d > 0 ? `ເພີ່ມເຂົ້າ ${d}` : `ຫຼຸດອອກ ${-d}`;
+}
 function showSame(name) {
   const box = $('same'), m = sameName(name, box.dataset.self);
   box.innerHTML = m ? `<div class="note samemed">${m.photo ? `<span class="pic"><img src="${esc(photoUrl(m.photo))}" alt=""></span>` : ''}<div><b>ມີຢານີ້ຢູ່ໃນຮ້ານແລ້ວ</b><p>${esc(m.code)} ${esc(medName(m))} · ຍັງເຫຼືອ ${esc(m.qty)}${m.active ? '' : ' · ປິດໃຊ້ງານຢູ່'}</p><p>ຊື່ດຽວກັນຖືວ່າເປັນຢາຊະນິດດຽວກັນ, ເພີ່ມຊ້ຳບໍ່ໄດ້. ຖ້າຄວາມແຮງຕ່າງກັນ ໃຫ້ຂຽນຄວາມແຮງໃສ່ໃນຊື່ນຳ.</p>${btn('open-same', m.id, 'ເປີດຢານີ້ເພື່ອປັບຈຳນວນ')}</div></div>` : '';
@@ -480,7 +572,7 @@ const EDIT = {
   },
   med(id) {
     const m = by(db.medicines, id) || { active: true };
-    openForm('ຈັດການຂໍ້ມູນຢາ' + (id ? ' ' + m.code : ''), `${photoField(m)}<div class="grid">${field('name', 'ຊື່ສາມັນ (Generic name)', m.name, 'required maxlength="200" autocomplete="off"', 'full')}<div id="same" class="full" role="status" data-self="${esc(id)}"></div>${field('trade_name', 'ຊື່ການຄ້າ (Trade name)', m.trade_name, 'maxlength="200"')}${field('strength', 'ຄວາມແຮງ (ຖ້າຍັງບໍ່ມີໃນຊື່)', m.strength, 'maxlength="120" placeholder="ເຊັ່ນ 250 mg ຫຼື 50 mg/mL"')}${select('category_id', 'ໝວດໝູ່', optionsOf(opts('category'), m.category_id, '-- ເລືອກໝວດໝູ່ --'))}${select('type_id', 'ປະເພດ', optionsOf(opts('medtype'), m.type_id, '-- ເລືອກປະເພດ --'))}${field('price', 'ລາຄາ (ກີບ)', m.price, 'type="number" min="0" step="any" required')}${field('qty', 'ຈຳນວນໃນ Stock', m.qty, 'type="number" min="0" step="any" required')}${area('instruction', 'ຂໍ້ກຳກັບການໃຊ້', m.instruction, 'rows="2" maxlength="2000" placeholder="ຂຽນຕາມສະຫຼາກຢາ ພ້ອມແຫຼ່ງອ້າງອີງ. ບໍ່ມີແຫຼ່ງອ້າງອີງ ໃຫ້ປະຫວ່າງ."')}${field('lot_no', 'ເລກລັອດ (Lot)', m.lot_no, 'maxlength="80"', 'full')}${field('mfg_date', 'ວັນຜະລິດ', m.mfg_date, 'type="date"')}${field('exp_date', 'ວັນໝົດອາຍຸ', m.exp_date, 'type="date"')}${check('active', 'ໃຊ້ງານຢູ່', m.active)}</div>`,
+    openForm('ຈັດການຂໍ້ມູນຢາ' + (id ? ' ' + m.code : ''), `${photoField(m)}<div class="grid">${field('name', 'ຊື່ສາມັນ (Generic name)', m.name, 'required maxlength="200" autocomplete="off"', 'full')}<div id="same" class="full" role="status" data-self="${esc(id)}"></div>${field('trade_name', 'ຊື່ການຄ້າ (Trade name)', m.trade_name, 'maxlength="200"')}${field('strength', 'ຄວາມແຮງ (ຖ້າຍັງບໍ່ມີໃນຊື່)', m.strength, 'maxlength="120" placeholder="ເຊັ່ນ 250 mg ຫຼື 50 mg/mL"')}${select('category_id', 'ໝວດໝູ່', optionsOf(opts('category'), m.category_id, '-- ເລືອກໝວດໝູ່ --'))}${select('type_id', 'ປະເພດ', optionsOf(opts('medtype'), m.type_id, '-- ເລືອກປະເພດ --'))}${field('price', 'ລາຄາ (ກີບ)', m.price, 'type="number" min="0" step="any" required')}${field('qty', 'ຈຳນວນໃນ Stock', m.qty, 'type="number" min="0" step="any" required')}<div class="full stocknote" data-was="${esc(m.qty ?? 0)}" hidden><label>ລາຍລະອຽດການປ່ຽນ Stock (<b></b>)<textarea name="note" rows="2" maxlength="500" placeholder="ເຊັ່ນ ຊື້ຈາກຮ້ານໃດ, ເລກໃບບິນ, ນັບ Stock ຄືນ"></textarea></label><p class="hint">ຈະບັນທຶກໃນຊື່: ${esc(db.me.name)}</p></div>${area('instruction', 'ຂໍ້ກຳກັບການໃຊ້', m.instruction, 'rows="2" maxlength="2000" placeholder="ຂຽນຕາມສະຫຼາກຢາ ພ້ອມແຫຼ່ງອ້າງອີງ. ບໍ່ມີແຫຼ່ງອ້າງອີງ ໃຫ້ປະຫວ່າງ."')}${field('lot_no', 'ເລກລັອດ (Lot)', m.lot_no, 'maxlength="80"', 'full')}${field('mfg_date', 'ວັນຜະລິດ', m.mfg_date, 'type="date"')}${field('exp_date', 'ວັນໝົດອາຍຸ', m.exp_date, 'type="date"')}${check('active', 'ໃຊ້ງານຢູ່', m.active)}</div>`,
       async fd => {
         const { file, ...row } = Object.fromEntries(fd), old = m.photo || '';
         if (sameName(row.name, id)) { showSame(row.name); throw new Error('ບັນທຶກບໍ່ໄດ້: ມີຢາຊື່ນີ້ຢູ່ແລ້ວ'); }
@@ -491,7 +583,15 @@ const EDIT = {
         if (old !== row.photo) dropPhoto(old);
         await loadShop(); draw();
       }, { tone: 'success' });
-    showShot($('dlg').querySelector('form'));
+    const form = $('dlg').querySelector('form'); showShot(form); showNote(form);
+    /* ຊ່ອງທີ່ບໍ່ມີສິດແກ້: ເບິ່ງໄດ້ ແຕ່ປ່ຽນບໍ່ໄດ້ */
+    const lot = ['lot_no', 'mfg_date', 'exp_date'], locked = n => n === 'qty' ? !may('stock') : id && !may('med') && !lot.includes(n);
+    if (!isOwner()) {
+      form.querySelectorAll('.grid label').forEach(l => { const n = l.querySelector('[name]')?.name; if (n !== 'note' && locked(n)) { l.inert = true; l.classList.add('locked'); } });
+      if (locked('photo')) { const p = form.querySelector('.photo'); p.inert = true; p.classList.add('locked'); }
+      const say = !may('stock') ? 'ບັນຊີຂອງທ່ານປັບຈຳນວນ Stock ບໍ່ໄດ້.' : id && !may('med') ? 'ບັນຊີຂອງທ່ານແກ້ໄດ້ສະເພາະ ຈຳນວນ, Lot ແລະ ວັນທີ.' : '';
+      if (say) form.querySelector('.mbody').insertAdjacentHTML('afterbegin', `<p class="note">${say}</p>`);
+    }
   },
   cash(id, kind) {
     const c = by(db.cash, id) || { day: (tab === 'cash' && filters.cd) || db.today }, usual = kind === 'out' ? ['ຊື້ຢາເຂົ້າຮ້ານ', 'ຄ່າເຊົ່າ', 'ຄ່າໄຟຟ້າ', 'ຄ່ານ້ຳ', 'ເງິນເດືອນ', 'ຄ່າຂົນສົ່ງ'] : ['ຂາຍຢາໜ້າຮ້ານ', 'ຂາຍອຸປະກອນ'];
@@ -526,7 +626,8 @@ const DEL = {
   prov: ['ທ່ານຕ້ອງການລົບແຂວງນີ້ແມ່ນບໍ່?', id => change(sb.from('provinces').delete().eq('id', id))],
   animal: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນສັດນີ້ແມ່ນບໍ່?', id => change(sb.from('animals').delete().eq('id', id))], dist: ['ທ່ານຕ້ອງການລົບເມືອງນີ້ແມ່ນບໍ່?', id => change(sb.from('districts').delete().eq('id', id))],
   cash: ['ທ່ານຕ້ອງການລົບລາຍການເງິນນີ້ແມ່ນບໍ່?', id => change(sb.from('cash_entries').delete().eq('id', id))],
-  option: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນນີ້ແມ່ນບໍ່?', id => change(sb.from('options').delete().eq('id', id))]
+  option: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນນີ້ແມ່ນບໍ່?', id => change(sb.from('options').delete().eq('id', id))],
+  staff: ['ຍົກເລີກການເຊີນພະນັກງານຄົນນີ້ແມ່ນບໍ່? ລະຫັດເຊີນຈະໃຊ້ບໍ່ໄດ້ອີກ.', id => change(sb.from('shop_staff').delete().eq('id', id))]
 };
 function viewBill(id) {
   const b = by(db.bills, id), p = by(db.patients, b.patient_id);
@@ -604,7 +705,7 @@ function csv(key) {
 }
 
 /* ========== ເສັ້ນທາງ ແລະ ເຫດການ ========== */
-const page = () => { const p = location.hash.slice(1); if (!Object.hasOwn(PAGES, p)) return db ? 'manage' : 'login'; /* ລິ້ງເກົ່າ ເຊັ່ນ #news */ if (['manage', 'account'].includes(p) && !db) return 'login'; if (['login', 'register'].includes(p) && db) return 'manage'; return p; };
+const page = () => { const p = location.hash.slice(1).split('=')[0]; if (db && !db.shop) return 'blocked'; if (!Object.hasOwn(PAGES, p)) return db ? 'manage' : 'login'; /* ລິ້ງເກົ່າ ເຊັ່ນ #news */ if (['manage', 'account', 'blocked'].includes(p) && !db) return 'login'; if (['login', 'register', 'join', 'blocked'].includes(p) && db) return 'manage'; return p; };
 function paintCharts(animate) {
   charts.forEach(c => c.destroy()); charts = [];
   if (page() !== 'manage' || !['dash', 'bill', 'cash'].includes(tab)) return;
@@ -629,10 +730,11 @@ function paintCharts(animate) {
   add('chartStock', { type: 'bar', data: { labels: cats.map(c => c.name), datasets: [bar('ຢາຍັງພຽງພໍ', 'g'), bar('ຢາໃກ້ໝົດ', 'a'), bar('ຢາໝົດແລ້ວ', 'r')] }, options: { ...clean, indexAxis: 'y', interaction: { mode: 'index', axis: 'y', intersect: false }, scales: { x: { ...whole, stacked: true }, y: { ...noGrid, stacked: true } } } });
 }
 function draw(animate = true) {
+  if (db?.shop && TAB_NEED[tab] && !may(TAB_NEED[tab])) tab = 'dash';
   const now = page(), link = (p, t, cls = '') => `<a href="#${p}" class="${cls}"${p === now ? ' aria-current="page"' : ''}>${t}</a>`;
   document.title = info.name;
-  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)}</b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? link('manage', 'ລະບົບຈັດການ') + link('account', 'ບັນຊີຮ້ານ') : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
-  $('view').innerHTML = PAGES[now]();
+  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)}</b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? db.shop ? link('manage', 'ລະບົບຈັດການ') + link('account', isOwner() ? 'ບັນຊີຮ້ານ' : 'ບັນຊີຂອງຂ້ອຍ') : '' : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${db?.shop ? `<span class="ready me">${icon('user')}${esc(db.me.name)}</span>` : ''}${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
+  $('view').innerHTML = PAGES[now](); gate($('view'));
   $('foot').textContent = `${info.name} | Veterinary Management System${info.phone ? ' · ໂທ ' + info.phone : ''}`;
   paintCharts(animate);
 }
@@ -646,6 +748,12 @@ const FORMS = {
     if (r.session) { await enter(r.session); location.hash = 'manage'; draw(); toast('ລົງທະບຽນສຳເລັດ'); }
     else $('view').innerHTML = '<div class="page"><h1>ກວດອີເມວຂອງທ່ານ</h1><p>ກົດລິ້ງຢືນຢັນໃນອີເມວ ແລ້ວກັບມາເຂົ້າລະບົບ.</p></div>';
   },
+  async join(fd) {
+    const r = await run(sb.auth.signUp({ email: fd.get('email').trim(), password: fd.get('password'), options: { data: { staff_code: fd.get('code').trim().toUpperCase() } } }));
+    if (r.session) { await enter(r.session); location.hash = 'manage'; draw(); toast(`ຍິນດີຕ້ອນຮັບ ${db.me.name}`); }
+    else $('view').innerHTML = '<div class="page"><h1>ກວດອີເມວຂອງທ່ານ</h1><p>ກົດລິ້ງຢືນຢັນໃນອີເມວ ແລ້ວກັບມາເຂົ້າລະບົບ.</p></div>';
+  },
+  async staff(fd) { await change(sb.from('shop_staff').insert({ name: fd.get('name').trim() })); toast('ເພີ່ມແລ້ວ. ກົດ "ສຳເນົາລິ້ງເຊີນ" ແລ້ວສົ່ງໃຫ້ພະນັກງານ.', 6000); },
   async shop(fd) { await change(sb.from('shops').update({ name: fd.get('name').trim(), phone: fd.get('phone').trim(), address: fd.get('address').trim() }).eq('id', db.shop.id)); toast('ບັນທຶກສຳເລັດ'); },
   async password(fd, form) { await run(sb.auth.updateUser({ password: fd.get('password') })); form.reset(); toast('ປ່ຽນລະຫັດຜ່ານແລ້ວ'); },
   async site(fd) { await run(sb.from('site_info').update(Object.fromEntries(fd)).eq('id', true)); await loadInfo(); draw(); toast('ບັນທຶກສຳເລັດ'); }
@@ -670,7 +778,7 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tab) { tab = b.dataset.tab; openId = ''; if (page() === 'manage') draw(); else location.hash = 'manage'; scrollTo(0, 0); return; }
+  if (b.dataset.tab) { tab = b.dataset.tab; if (tab === 'log') logs = null; openId = ''; if (page() === 'manage') draw(); else location.hash = 'manage'; scrollTo(0, 0); return; }
   const { act, id, kind } = b.dataset; if (!act) return;
   const [verb, what] = act.split('-');
   if (act === 'logout') { await sb.auth.signOut(); user = db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; location.hash = 'login'; draw(); }
@@ -696,6 +804,11 @@ document.addEventListener('click', async e => {
   else if (act === 'rm-photo') { const f = b.form.elements; f.file.value = f.photo.value = ''; showShot(b.form); f.file.focus(); }
   else if (act === 'open-same') { EDIT.med(id); $('dlg').querySelector('[name=qty]').focus(); }
   else if (act === 'kpi') viewKpi(id);
+  else if (act === 'stock-log') stockLog(id).catch(x => toast(x.message));
+  else if (act === 'staff-log') { filters.lw = id; filters.lt = filters.ld = ''; logs = null; tab = 'log'; location.hash = 'manage'; }
+  else if (act === 'more-logs') { b.disabled = true; loadLogs(true).catch(x => { b.disabled = false; toast(x.message); }); }
+  else if (act === 'new-invite') change(sb.rpc('new_invite', { p_id: Number(id) })).then(() => toast('ອອກລະຫັດໃໝ່ແລ້ວ. ສົ່ງລິ້ງເຊີນໃຫ້ພະນັກງານ, ໃຫ້ລົງທະບຽນດ້ວຍອີເມວອື່ນ.', 7000)).catch(x => toast(x.message));
+  else if (act === 'copy-invite') navigator.clipboard.writeText(joinLink(id)).then(() => toast('ສຳເນົາລິ້ງແລ້ວ. ວາງສົ່ງທາງ WhatsApp ຫຼື ແຊັດໄດ້ເລີຍ.')).catch(() => toast('ສຳເນົາບໍ່ໄດ້. ໃຫ້ບອກລະຫັດເຊີນແທນ.'));
   else if (act === 'cash-day') { filters.cd = id; draw(false); scrollTo(0, 0); }
   else if (act === 'csv') csv(id);
   else if (verb === 'edit') EDIT[what](id, kind);
@@ -718,7 +831,7 @@ document.addEventListener('keydown', e => {
 });
 function onFilter(e) {
   const k = e.target.dataset.f; if (!k) return;
-  filters[k] = e.target.value; if (k === 'bp') filters.bd = ''; if (k === 'bp' || k === 'bd') filters.bv = '';
+  filters[k] = e.target.value; if (['lw', 'lt', 'ld'].includes(k)) logs = null; if (k === 'bp') filters.bd = ''; if (k === 'bp' || k === 'bd') filters.bv = '';
   const pos = e.target.type === 'search' ? e.target.selectionStart : null; draw(false);
   const again = document.querySelector(`[data-f="${k}"]`); again.focus(); if (pos !== null) again.setSelectionRange(pos, pos);
 }
@@ -746,6 +859,15 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => { if (e.target.name === 'qty' && e.target.closest('.rx')) showLeft(); else if (e.target.form?.elements.paper) showTotal(e.target.form); });
 document.addEventListener('input', e => { if (e.target.name === 'name' && e.target.closest('dialog') && $('same')) showSame(e.target.value); });
 document.addEventListener('change', e => { if (e.target.name === 'file') showShot(e.target.form); });
+document.addEventListener('input', e => { if (e.target.name === 'qty' && e.target.form?.querySelector('.stocknote')) showNote(e.target.form); });
+/* ປີດ-ເປີດ ສິດຂອງພະນັກງານ: ບັນທຶກທັນທີ */
+document.addEventListener('change', async e => {
+  const { perm, id } = e.target.dataset; if (!perm) return;
+  const on = e.target.checked, name = by(db.staff, id).name; e.target.disabled = true;
+  try { await change(sb.from('shop_staff').update({ [perm]: on }).eq('id', id)); toast(`${name}: ${perm === 'active' ? 'ບັນຊີ' : PERMS.find(p => 'p_' + p[0] === perm)[1]} ${on ? 'ເປີດແລ້ວ' : 'ປິດແລ້ວ'}`); }
+  catch (x) { toast(x.message); draw(); }
+  document.querySelector(`[data-perm="${perm}"][data-id="${id}"]`)?.focus();
+});
 /* ຟອມຍາວ: ກົດ Esc ບໍ່ໃຫ້ປິດ ເພື່ອບໍ່ໃຫ້ຂໍ້ມູນທີ່ພິມແລ້ວເສຍ */
 $('dlg').addEventListener('cancel', e => { if (e.target === $('dlg') && $('dlg').className === 'xl' && onSave) { e.preventDefault(); toast('ກົດ "ຍົກເລີກ" ຖ້າຕ້ອງການປິດໂດຍບໍ່ບັນທຶກ'); } });
 addEventListener('hashchange', () => { if ($('dlg').open) $('dlg').close(); draw(); scrollTo(0, 0); });
