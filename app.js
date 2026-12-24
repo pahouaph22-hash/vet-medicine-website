@@ -127,11 +127,22 @@ function staffCard(s) {
 const staffSection = () => `<section id="staff" style="margin-top:48px"><h2>ບັນຊີພະນັກງານ</h2><p class="hint">ພະນັກງານແຕ່ລະຄົນມີບັນຊີຂອງຕົນ. ພິມຊື່, ແລ້ວສົ່ງລິ້ງເຊີນໃຫ້ລາວລົງທະບຽນ. ຊື່ນີ້ຈະຕິດກັບທຸກລາຍການທີ່ລາວເຮັດ ແລະ ປ່ຽນບໍ່ໄດ້ພາຍຫຼັງ.</p>
     <form data-form="staff" class="addstaff">${field('name', 'ຊື່ພະນັກງານ', '', 'required maxlength="120" autocomplete="off"')}<button class="main">${icon('user-plus')}ເພີ່ມພະນັກງານ</button>${err}</form>
     ${db.staff.map(staffCard).join('') || '<div class="card none">ຍັງບໍ່ມີພະນັກງານ</div>'}</section>`;
+const AUTH = {
+  login: ['ເຂົ້າລະບົບ', 'ເຈົ້າຂອງຮ້ານ ແລະ ພະນັກງານ ເຂົ້າທີ່ໜ້ານີ້ຄືກັນ.', 'ເຂົ້າລະບົບ'],
+  register: ['ເປີດຮ້ານໃໝ່', 'ສຳລັບເຈົ້າຂອງຮ້ານ. ພະນັກງານໃຫ້ກົດ "ພະນັກງານໃໝ່".', 'ລົງທະບຽນ'],
+  join: ['ພະນັກງານໃໝ່', 'ສຳລັບລົງທະບຽນເທື່ອທຳອິດ. ເທື່ອຕໍ່ໄປໃຫ້ກົດ "ເຂົ້າລະບົບ".', 'ເຂົ້າຮ່ວມຮ້ານ']
+};
+const passField = reg => `<div><label for="pass">${reg ? 'ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 8 ຕົວ)' : 'ລະຫັດຜ່ານ'}</label><div class="pass"><input id="pass" name="password" type="password" required ${reg ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}><button type="button" data-act="show-pass" aria-pressed="false" aria-label="ສະແດງລະຫັດຜ່ານ" title="ສະແດງລະຫັດຜ່ານ">${icon('eye')}</button></div></div>`;
 function authPage(kind) {
-  const reg = kind !== 'login', join = kind === 'join', seg = (k, t) => `<a href="#${k}"${k === kind ? ' aria-current="page"' : ''}>${t}</a>`, code = join ? location.hash.split('=')[1] || '' : '';
-  return `<div class="page"><div class="auth"><div class="seg">${seg('login', 'ເຂົ້າລະບົບ')}${seg('register', 'ເປີດຮ້ານໃໝ່')}${seg('join', 'ພະນັກງານໃໝ່')}</div><form data-form="${kind}">${kind === 'register' ? '<p class="hint">ສຳລັບເຈົ້າຂອງຮ້ານ. ພະນັກງານໃຫ້ກົດ "ພະນັກງານໃໝ່".</p>' + field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}
-    ${join ? '<p class="hint">ສຳລັບລົງທະບຽນເທື່ອທຳອິດ. ເທື່ອຕໍ່ໄປໃຫ້ກົດ "ເຂົ້າລະບົບ".</p>' + field('code', 'ລະຫັດເຊີນຈາກເຈົ້າຂອງຮ້ານ', code, 'required maxlength="12" autocomplete="off" autocapitalize="characters" class="codebox"') : ''}
-    ${field('email', 'ອີເມວ', '', 'type="email" required autocomplete="email"')}${field('password', reg ? 'ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 8 ຕົວ)' : 'ລະຫັດຜ່ານ', '', `type="password" required ${reg ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}`)}${err}<button class="main">${{ login: 'ເຂົ້າລະບົບ', register: 'ລົງທະບຽນ', join: 'ເຂົ້າຮ່ວມຮ້ານ' }[kind]}</button></form></div></div>`;
+  const [title, hint, go] = AUTH[kind], code = kind === 'join' ? location.hash.split('=')[1] || '' : '';
+  const tiles = [['paw', 'violet'], ['pills', 'green'], ['syringe', 'orange'], ['stethoscope', 'pink'], ['hippo', 'blue'], ['calendar-check', 'violet']];
+  return `<div class="login"><section class="brand"><p class="name">${icon('staff-snake')}<span><b>${esc(info.name)}</b><small>Veterinary & Pharmacy Management System</small></span></p>
+    <div class="tiles" aria-hidden="true">${tiles.map(([ic, tone]) => `<i class="${tone}">${icon(ic)}</i>`).join('')}</div>
+    <p class="motto">ຢາ, ການປິ່ນປົວ ແລະ ການເງິນຂອງຮ້ານ ຢູ່ບ່ອນດຽວ</p></section>
+    <main class="auth"><nav class="seg" aria-label="ເລືອກວິທີເຂົ້າໃຊ້">${Object.entries(AUTH).map(([k, v]) => `<a href="#${k}"${k === kind ? ' aria-current="page"' : ''}>${v[0]}</a>`).join('')}</nav>
+    <h1>${title}</h1><p class="hint">${hint}</p><form data-form="${kind}">${kind === 'register' ? field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}${kind === 'join' ? field('code', 'ລະຫັດເຊີນຈາກເຈົ້າຂອງຮ້ານ', code, 'required maxlength="12" autocomplete="off" autocapitalize="characters" class="codebox"') : ''}
+    ${field('email', 'ອີເມວ', '', 'type="email" required autocomplete="email"')}${passField(kind !== 'login')}${err}<button class="main">${go}</button></form>
+    ${kind === 'login' ? '<details><summary>ລືມລະຫັດຜ່ານ?</summary><p><b>ພະນັກງານ:</b> ຂໍລະຫັດເຊີນໃໝ່ຈາກເຈົ້າຂອງຮ້ານ ແລ້ວກົດ "ພະນັກງານໃໝ່" ເພື່ອລົງທະບຽນດ້ວຍອີເມວອື່ນ.<br><b>ເຈົ້າຂອງຮ້ານ:</b> ຕິດຕໍ່ຜູ້ດູແລເວັບ.</p></details>' : ''}${info.phone ? `<p class="hint">ຕິດຕໍ່: ${esc(info.phone)}</p>` : ''}</main></div>`;
 }
 
 /* ========== ລະບົບຈັດການ (DBMS) ========== */
@@ -783,6 +794,7 @@ document.addEventListener('click', async e => {
   const [verb, what] = act.split('-');
   if (act === 'logout') { await sb.auth.signOut(); user = db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; location.hash = 'login'; draw(); }
   else if (act === 'close') $('dlg').close();
+  else if (act === 'show-pass') { const box = $('pass'), on = box.type === 'password', t = on ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'; box.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); b.title = t; b.setAttribute('aria-label', t); }
   else if (act === 'sec') { sec = id; draw(); }
   else if (act === 'open-patient') { openId = id; draw(); scrollTo(0, 0); }
   else if (act === 'back') { openId = ''; draw(); scrollTo(0, 0); }
