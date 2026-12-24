@@ -44,6 +44,7 @@ const btn = (act, id, text, cls = '', kind = '') => `<button type="button" data-
 const icon = n => `<svg class="ic" viewBox="${window.ICONS[n][0]}" aria-hidden="true"><path d="${window.ICONS[n][1]}"/></svg>`;
 const iconBtn = (act, id, ic, label, cls, kind = '') => `<button type="button" data-act="${act}" data-id="${esc(id)}" data-kind="${kind}" class="act ${cls}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
 const editDel = (what, id, kind) => iconBtn('edit-' + what, id, kind ? 'pen' : 'pen-to-square', 'ແກ້ໄຂ', 'warning', kind) + iconBtn('del-' + what, id, 'trash', 'ລົບ', 'danger', kind);
+const printBtn = b => iconBtn('print-bill', b.id, 'print', 'ພິມໃບບິນໃຫ້ລູກຄ້າ', 'success');
 const top = (title, act, text, tone = 'primary') => `<div class="top"><h2>${esc(title)}</h2>${act ? btn(act, '', icon('plus') + text, 'main ' + tone) : ''}</div>`;
 const cardTop = (title, act, text, kind) => `<div class="top"><h3 class="blue">${esc(title)}</h3>${btn(act, '', icon('plus') + text, 'line', kind)}</div>`;
 const card = (html, cls = '') => `<div class="card ${cls}">${html}</div>`;
@@ -170,7 +171,7 @@ function dues() {
 function dueTag(d) { const n = daysTo(d); return n < 0 ? tag('r', `ກາຍນັດ ${-n} ມື້`) : n === 0 ? tag('a', 'ມື້ນີ້') : tag(n <= 7 ? 'a' : 'g', `ອີກ ${n} ມື້`); }
 function billRows() {
   const f = filters, rows = db.bills.filter(b => { const d = by(db.districts, b.district_id), a = by(db.animals, b.animal_id); return eq(f.bs, b.status_id) && eq(f.bd, b.district_id) && eq(f.bp, d?.province_id) && (!f.bk || has(nm(db.options, a.type_id), f.bk) || has(a.name, f.bk)); });
-  return card(table([['ID'], ['ຊື່ສັດ'], ['ເຈົ້າຂອງສັດ'], ['ບ້ານ/ເມືອງ/ແຂວງ'], ['ສະຖານະປິ່ນປົວ'], ['ວັນທີກວດ'], ['ຈັດການ', 'act']], rows.map(b => { const p = by(db.patients, b.patient_id); return [`<b>${esc(b.code)}</b>`, `<span>${esc(p.name)}<small>${esc(kindOf(p))}</small></span>`, esc(b.owner_name), esc(place(b)), badge('info', nm(db.options, b.status_id)), `<small class="nw">${when(b.visit_at, true)}</small>`, iconBtn('view-bill', b.id, 'eye', 'ເບິ່ງລາຍລະອຽດ', 'info') + editDel('bill', b.id)]; }), 'ບໍ່ພົບບັດປິ່ນປົວ'), 'flush');
+  return card(table([['ID'], ['ຊື່ສັດ'], ['ເຈົ້າຂອງສັດ'], ['ບ້ານ/ເມືອງ/ແຂວງ'], ['ສະຖານະປິ່ນປົວ'], ['ວັນທີກວດ'], ['ຈັດການ', 'act']], rows.map(b => { const p = by(db.patients, b.patient_id); return [`<b>${esc(b.code)}</b>`, `<span>${esc(p.name)}<small>${esc(kindOf(p))}</small></span>`, esc(b.owner_name), esc(place(b)), badge('info', nm(db.options, b.status_id)), `<small class="nw">${when(b.visit_at, true)}</small>`, iconBtn('view-bill', b.id, 'eye', 'ເບິ່ງລາຍລະອຽດ', 'info') + printBtn(b) + editDel('bill', b.id)]; }), 'ບໍ່ພົບບັດປິ່ນປົວ'), 'flush');
 }
 /* ຊ່ອງປະເພດສັດ: ພິມຕົວອັກສອນ ແລ້ວລາຍຊື່ທີ່ກົງກັນຂຶ້ນມາ. ອັນທີ່ຂຶ້ນຕົ້ນດ້ວຍຕົວທີ່ພິມ ຢູ່ກ່ອນ. */
 function showKinds(open) {
@@ -206,7 +207,7 @@ function patientPage(p) {
     <div class="top"><h2>${esc(p.name)} <small class="code">${esc(p.code)}</small></h2>${last ? badge('info', nm(db.options, last.status_id)) : ''}</div>${allergy(p)}
     <div class="cols2">${card(`<h3 class="blue">${icon('paw')}ຂໍ້ມູນສັດ</h3>${factList([['ຊະນິດ / ສາຍພັນ', kindOf(p)], ['ເພດ', [SEX[p.sex], NEUTER[p.neutered]].filter(Boolean).join(', ')], ['ອາຍຸ', age(p)], ['ນ້ຳໜັກຫຼ້າສຸດ', weights[0] && `${weights[0].weight} kg (${when(weights[0].visit_at)})`], ['ສີ', p.color], ['Microchip', p.microchip]])}${textList([['ປະຫວັດພະຍາດເກົ່າ', p.history]])}`)}
     ${card(`<h3 class="blue">${icon('user')}ເຈົ້າຂອງ</h3>${factList([['ຊື່', o.name], ['ເບີໂທ', o.phone && `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>`, 1], ['ທີ່ຢູ່', place(o)]])}${btn('edit-patient', '', icon('plus') + 'ເພີ່ມສັດອີກໂຕຂອງເຈົ້າຂອງນີ້', 'line', o.id)}${due.length ? `<h3 class="blue gap">${icon('calendar-check')}ນັດໝາຍ</h3>${due.map(d => `<p class="dueline">${esc(d.date)} ${dueTag(d.date)} ${esc(d.what)}</p>`).join('')}` : ''}`)}</div>
-    ${card(`<h3 class="blue">${icon('notes-medical')}ປະຫວັດການປິ່ນປົວ (${vs.length} ຄັ້ງ)</h3>${vs.map((b, i) => `<details class="visit"${i ? '' : ' open'}><summary><b class="nw">${when(b.visit_at, true)}</b><span>${esc(b.diagnosis || b.symptoms || b.code)}</span>${badge('info', nm(db.options, b.status_id))}</summary><div class="vbody">${visitHtml(b)}<div class="vact"><small>${esc(b.code)}</small>${editDel('bill', b.id)}</div></div></details>`).join('') || '<div class="none">ຍັງບໍ່ເຄີຍກວດ. ກົດ "ກວດຄັ້ງໃໝ່" ເພື່ອບັນທຶກຄັ້ງທຳອິດ.</div>'}`)}
+    ${card(`<h3 class="blue">${icon('notes-medical')}ປະຫວັດການປິ່ນປົວ (${vs.length} ຄັ້ງ)</h3>${vs.map((b, i) => `<details class="visit"${i ? '' : ' open'}><summary><b class="nw">${when(b.visit_at, true)}</b><span>${esc(b.diagnosis || b.symptoms || b.code)}</span>${badge('info', nm(db.options, b.status_id))}</summary><div class="vbody">${visitHtml(b)}<div class="vact"><small>${esc(b.code)}</small>${printBtn(b)}${editDel('bill', b.id)}</div></div></details>`).join('') || '<div class="none">ຍັງບໍ່ເຄີຍກວດ. ກົດ "ກວດຄັ້ງໃໝ່" ເພື່ອບັນທຶກຄັ້ງທຳອິດ.</div>'}`)}
     ${weights.length > 1 ? card(`<h3 class="blue">${icon('weight-scale')}ນ້ຳໜັກແຕ່ລະຄັ້ງ (kg)</h3><div class="plot low"><canvas id="chartWeight" role="img" aria-label="${esc([...weights].reverse().map(b => `${when(b.visit_at)} ${b.weight} kg`).join(', '))}"></canvas></div>`) : ''}
     ${card(`<h3 class="blue">${icon('syringe')}ວັກຊີນ ແລະ ການຖ່າຍພະຍາດ</h3>${table([['ວັນທີໃຫ້'], ['ປະເພດ'], ['ຊື່'], ['ຄັ້ງຕໍ່ໄປ'], ['Lot'], ['ຜູ້ໃຫ້'], ['ຈັດການ', 'act']], prev.map(v => [`<span class="nw">${esc(v.given_on)}</span>`, badge('secondary', PREVENT[v.kind]), `<b>${esc(v.name)}</b>`, esc(v.next_on || '-'), esc(v.lot_no || '-'), esc(v.vet_name || '-'), editDel('prevention', v.id, p.id)]), 'ຍັງບໍ່ມີບັນທຶກ')}`)}
     <p class="end">${btn('del-patient', p.id, icon('trash') + 'ລົບສັດໂຕນີ້', 'bad')}</p>`;
@@ -432,12 +433,73 @@ function viewBill(id) {
   const b = by(db.bills, id), p = by(db.patients, b.patient_id);
   openForm('ບັດປິ່ນປົວ ' + b.code, factList([['ສັດ', `${p.name} (${p.code})`], ['ຊະນິດ / ສາຍພັນ', kindOf(p)], ['ເຈົ້າຂອງສັດ', b.owner_name], ['ທີ່ຢູ່', place(b)], ['ວັນທີກວດ', when(b.visit_at, true)], ['ສະຖານະ', badge('info', nm(db.options, b.status_id)), 1]]) + allergy(p) + visitHtml(b), null, { size: 'xl', tone: 'info', icon: 'file-medical' });
 }
+
+/* ========== ໃບບິນຂອງລູກຄ້າ ========== */
+const PAPER = { A5: 'A5', A4: 'A4', roll: 'ເຈ້ຍມ້ວນ 80 mm' };
+const feeRow = (f = {}) => `<div class="fee"><input name="fee" value="${esc(f.name)}" maxlength="120" list="feenames" placeholder="ຊື່ຄ່າບໍລິການ" aria-label="ຊື່ຄ່າບໍລິການ"><input name="amount" value="${esc(f.amount)}" type="number" min="0" step="any" placeholder="ກີບ" aria-label="ຈຳນວນເງິນ (ກີບ)">${iconBtn('rm-fee', '', 'xmark', 'ລົບຄ່າບໍລິການ', 'danger')}</div>`;
+/* ລາຄາທີ່ເຄີຍບັນທຶກໃນໃບບິນມາກ່ອນ, ບໍ່ມີຈຶ່ງໃຊ້ລາຄາປັດຈຸບັນ. ຢາທີ່ຍັງບໍ່ມີລາຄາ ປະຫວ່າງໄວ້ໃຫ້ໃສ່ເອງ. ຢາດຽວກັນຫຼາຍແຖວ ຈັບຄູ່ຕາມລຳດັບ. */
+function receiptLines(b) {
+  const old = [...(b.receipt?.prices || [])];
+  return db.items.filter(i => i.bill_id === b.id).map(i => {
+    const at = old.findIndex(x => x.medicine_id === i.medicine_id), m = by(db.medicines, i.medicine_id);
+    return { ...i, name: medName(m), price: at < 0 ? m?.price || '' : old.splice(at, 1)[0].price };
+  });
+}
+const lineSum = (qty, price) => Math.round(qty * price);
+function readReceipt(form, lines) {
+  const fd = new FormData(form), prices = fd.getAll('price').map(Number), amounts = fd.getAll('amount');
+  const fees = fd.getAll('fee').map((name, i) => ({ name: name.trim(), amount: Number(amounts[i]) })).filter(f => f.amount > 0);
+  const sub = lines.reduce((t, l, i) => t + lineSum(l.qty, prices[i]), 0) + fees.reduce((t, f) => t + f.amount, 0), discount = Number(fd.get('discount'));
+  return { prices, fees, sub, discount, total: sub - discount };
+}
+let billLines = [];
+function showTotal(form) {
+  form.querySelector('.err').hidden = true;
+  const r = readReceipt(form, billLines);
+  form.querySelectorAll('.sum').forEach((x, i) => { x.textContent = money(lineSum(billLines[i].qty, r.prices[i])); });
+  form.querySelector('.grand').textContent = money(r.total) + ' ກີບ'; form.querySelector('.grand').classList.toggle('over', r.total < 0);
+}
+function receiptForm(id) {
+  const b = by(db.bills, id), p = by(db.patients, b.patient_id), old = b.receipt, lines = billLines = receiptLines(b), s = db.shop, none = lines.filter(l => l.price === '').length;
+  const names = db.bills.flatMap(x => (x.receipt?.fees || []).map(f => f.name));
+  openForm('ພິມໃບບິນ ' + b.code, `<p class="who">${icon('user')}<b>${esc(b.owner_name)}</b> · ${icon('paw')}${esc(p.name)} (${esc(kindOf(p))}) · ${when(b.visit_at, true)}</p>
+    ${none ? `<p class="note">ມີຢາ ${none} ລາຍການຍັງບໍ່ມີລາຄາ. ໃຫ້ໃສ່ລາຄາຂ້າງລຸ່ມ (ໃສ່ 0 ຖ້າບໍ່ຄິດເງິນ). ລາຄານີ້ໃຊ້ກັບໃບບິນນີ້ເທົ່ານັ້ນ.</p>` : ''}
+    <h3>ຄ່າຢາ</h3>${table([['ຢາ'], ['ຈຳນວນ'], ['ລາຄາ/ໜ່ວຍ (ກີບ)'], ['ລວມ (ກີບ)', 'n']], lines.map(l => [esc(l.name), `<span class="nw">${esc(l.qty)} ${esc(l.unit)}</span>`, `<input name="price" type="number" min="0" step="any" required value="${esc(l.price)}" aria-label="ລາຄາ ${esc(l.name)}">`, '<span class="sum"></span>']), 'ບັດນີ້ບໍ່ມີຢາ')}
+    <h3 class="gap">ຄ່າບໍລິການ</h3><div id="fees">${(old ? old.fees : [{ name: 'ຄ່າກວດ' }]).map(feeRow).join('')}</div>${btn('add-fee', '', icon('plus') + 'ເພີ່ມຄ່າບໍລິການ', 'line green')}${datalist('feenames', ['ຄ່າກວດ', 'ຄ່າສັກຢາ', 'ຄ່າຜ່າຕັດ', 'ຄ່າຝາກສັດ', 'ຄ່າເດີນທາງ', ...names])}
+    <div class="grid pay">${field('discount', 'ສ່ວນຫຼຸດ (ກີບ)', old?.discount || '', 'type="number" min="0" step="any"')}<label>ຂະໜາດເຈ້ຍ<select name="paper">${optionsOf(Object.entries(PAPER).map(([k, name]) => ({ id: k, name })), localStorage.getItem('paper') || 'A5', '').replace(/<option value="">.*?<\/option>/, '')}</select></label></div>
+    <p class="due">ລວມທັງໝົດ <b class="grand" aria-live="polite"></b></p>
+    ${s.phone && s.address ? '' : '<p class="hint">ໃບບິນຍັງຂາດເບີໂທ ຫຼື ທີ່ຢູ່ຮ້ານ. ໃສ່ໄດ້ທີ່ <a href="#account">ບັນຊີຮ້ານ</a>.</p>'}`, async (fd, form) => {
+    const r = readReceipt(form, lines);
+    if (!lines.length && !r.fees.length) throw new Error('ຍັງບໍ່ມີລາຍການເກັບເງິນ. ໃຫ້ໃສ່ຄ່າບໍລິການກ່ອນ.');
+    if (r.fees.some(f => !f.name)) throw new Error('ໃຫ້ໃສ່ຊື່ຄ່າບໍລິການ');
+    if (r.total < 0) throw new Error('ສ່ວນຫຼຸດຫຼາຍກວ່າຍອດລວມ');
+    localStorage.setItem('paper', fd.get('paper'));
+    await change(sb.from('bills').update({ receipt: { prices: lines.map((l, i) => ({ medicine_id: l.medicine_id, price: r.prices[i] })), fees: r.fees, discount: r.discount } }).eq('id', b.id));
+    printReceipt(b, p, lines, r, fd.get('paper'));
+  }, { size: 'lg', tone: 'success', icon: 'print', ok: 'ບັນທຶກ ແລະ ພິມ' });
+  showTotal($('dlg').querySelector('form'));
+}
+function printReceipt(b, p, lines, r, paper) {
+  const s = db.shop, box = $('print'), phone = ownerOf(p).phone;
+  const rows = [...lines.map((l, i) => [`${esc(l.name)}<small>${esc([l.dose, l.route, l.times].filter(Boolean).join(' · '))}</small>`, `${esc(l.qty)} ${esc(l.unit)}`, money(r.prices[i]), money(lineSum(l.qty, r.prices[i]))]), ...r.fees.map(f => [esc(f.name), '1', money(f.amount), money(f.amount)])];
+  box.className = paper;
+  box.innerHTML = `<style></style><header><h1>${esc(s.name)}</h1>${s.address ? `<p>${esc(s.address)}</p>` : ''}${s.phone ? `<p>ໂທ: ${esc(s.phone)}</p>` : ''}<h2>ໃບບິນ</h2></header>
+    <dl>${[['ເລກທີ', b.code], ['ວັນທີກວດ', when(b.visit_at)], ['ລູກຄ້າ', b.owner_name], ['ເບີໂທ', phone], ['ສັດ', `${p.name} (${kindOf(p)})`], ['ທີ່ຢູ່', place(b)]].filter(x => x[1]).map(x => `<div><dt>${x[0]}:</dt> <dd>${esc(x[1])}</dd></div>`).join('')}</dl>
+    <table><thead><tr><th>ລາຍການ</th><th>ຈຳນວນ</th><th>ລາຄາ</th><th>ລວມ</th></tr></thead><tbody>${rows.map(x => `<tr>${x.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div class="sums">${r.discount ? `<p><span>ລວມ</span><span>${money(r.sub)}</span></p><p><span>ສ່ວນຫຼຸດ</span><span>-${money(r.discount)}</span></p>` : ''}<p class="all"><span>ລວມທັງໝົດ</span><span>${money(r.total)} ກີບ</span></p></div>
+    ${b.next_visit ? `<p>ນັດກວດຄັ້ງຕໍ່ໄປ: <b>${esc(b.next_visit)}</b></p>` : ''}
+    <div class="signs"><span>ລູກຄ້າ</span><span>ຜູ້ຮັບເງິນ</span></div><p class="thanks">ຂໍຂອບໃຈທີ່ໃຊ້ບໍລິການ</p>`;
+  /* ເຈ້ຍມ້ວນ: ວັດຄວາມສູງຂອງໃບບິນກ່ອນ ເພື່ອບໍ່ໃຫ້ເຈ້ຍອອກຍາວເກີນ */
+  const size = paper === 'roll' ? `80mm ${Math.max(90, Math.ceil(box.offsetHeight * 25.4 / 96) + 10)}mm` : paper;
+  box.querySelector('style').textContent = `@page{size:${size};margin:${paper === 'roll' ? '4mm' : paper === 'A5' ? '10mm' : '15mm'}}`;
+  setTimeout(() => window.print()); // ໃຫ້ຟອມປິດກ່ອນ
+}
 function csv(key) {
   const names = { category_id: db.options, type_id: db.options, status_id: db.options, animal_id: db.animals, owner_id: db.owners, patient_id: db.patients, medicine_id: db.medicines, district_id: db.districts, province_id: db.provinces };
   const rows = db[key]; if (!rows.length) return toast('ຕາຕະລາງນີ້ຍັງຫວ່າງ');
   const cols = Object.keys(rows[0]);
   /* ຂໍ້ຄວາມທີ່ຂຶ້ນຕົ້ນດ້ວຍ = + - @ ຖືກໃສ່ ' ເພື່ອບໍ່ໃຫ້ Excel ເຮັດວຽກເປັນສູດ */
-  const cell = v => { let s = String(v ?? ''); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const cell = v => { let s = v && typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const text = [cols.map(c => cell(c.replace(/_id$/, names[c] ? '_name' : '_id'))), ...rows.map(r => cols.map(c => cell(names[c] ? nm(names[c], r[c]) : r[c])))].map(r => r.join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = `${key}-${db.today}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -514,6 +576,9 @@ document.addEventListener('click', async e => {
   }
   else if (act === 'in-days') { const f = b.form.elements; f.next_visit.value = new Date(Date.parse(f.visit_at.value.slice(0, 10)) + id * 864e5).toISOString().slice(0, 10); }
   else if (act === 'view-bill') viewBill(id);
+  else if (act === 'print-bill') receiptForm(id);
+  else if (act === 'add-fee') { $('fees').insertAdjacentHTML('beforeend', feeRow()); $('fees').lastElementChild.querySelector('input').focus(); }
+  else if (act === 'rm-fee') { const form = b.form; b.closest('.fee').remove(); showTotal(form); }
   else if (act === 'csv') csv(id);
   else if (verb === 'edit') EDIT[what](id, kind);
   else if (verb === 'del') openForm('ຢືນຢັນການລົບ', `<p>${DEL[what][0]}</p>`, () => DEL[what][1](id), { size: 'sm', tone: 'danger', ok: 'ລົບ' });
@@ -560,7 +625,7 @@ document.addEventListener('change', e => {
     set('lot_no', m?.lot_no); set('exp_date', m?.exp_date); row.querySelector('div.label').innerHTML = adviceOf(m); showLeft();
   }
 });
-document.addEventListener('input', e => { if (e.target.name === 'qty' && e.target.closest('.rx')) showLeft(); });
+document.addEventListener('input', e => { if (e.target.name === 'qty' && e.target.closest('.rx')) showLeft(); else if (e.target.form?.elements.paper) showTotal(e.target.form); });
 /* ຟອມຍາວ: ກົດ Esc ບໍ່ໃຫ້ປິດ ເພື່ອບໍ່ໃຫ້ຂໍ້ມູນທີ່ພິມແລ້ວເສຍ */
 $('dlg').addEventListener('cancel', e => { if (e.target === $('dlg') && $('dlg').className === 'xl' && onSave) { e.preventDefault(); toast('ກົດ "ຍົກເລີກ" ຖ້າຕ້ອງການປິດໂດຍບໍ່ບັນທຶກ'); } });
 addEventListener('hashchange', () => { if ($('dlg').open) $('dlg').close(); draw(); scrollTo(0, 0); });
