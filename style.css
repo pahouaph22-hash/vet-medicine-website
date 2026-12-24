@@ -167,29 +167,16 @@ textarea{resize:vertical;field-sizing:content;max-height:320px}
 #busy{position:fixed;inset:0 0 auto;height:4px;background:var(--sky);z-index:10;animation:b 1s infinite alternate}
 @keyframes b{from{opacity:.35}}
 
-/* ---------- ໜ້າເວັບສາທາລະນະ ---------- */
+/* ---------- ໜ້າເຂົ້າລະບົບ ແລະ ບັນຊີຮ້ານ ---------- */
 a{color:#0a58ca}
-a.main,a.ghost{display:inline-block;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:500}
+a.main{display:inline-block;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:500}
 a.main{background:var(--blue);color:#fff}
-.hero{background:var(--navy);color:#fff;display:grid;grid-template-columns:1.05fr 1fr;align-items:end;gap:24px;padding:0 max(16px,4vw);overflow:hidden}
-.hero>div{padding:64px 0 72px;align-self:center}
-.hero h1{font-size:clamp(30px,4.2vw,50px);line-height:1.4;margin-bottom:14px}
-.hero p{font-size:18px;max-width:34em;margin:0 0 28px;color:#cbd5e1}
-.hero a.ghost{color:#fff;border:1px solid #ffffff80;margin-inline-start:8px}
-.hero svg{display:block;width:100%;height:auto;max-height:440px}
 .page{width:100%;max-width:1240px;margin:0 auto;padding:48px max(16px,4vw) 72px}
 .page>h1{font-size:34px;margin-bottom:20px}
 .page h2{font-size:25px;margin:0 0 16px}
 .page section+section{margin-top:56px}
 .tools{margin-bottom:16px}
-.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px}
-.feat h3{font-size:19px;margin-bottom:4px}.feat p{margin:0;color:var(--soft)}
-.goods{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
-.goods article{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:6px}
-.goods h3{font-size:18px}.goods b{font-size:22px}.goods small{color:var(--soft);font-size:14px}
-.post{border-top:1px solid var(--line);padding:22px 0;max-width:760px}
-.post h3{font-size:21px}.post time{color:var(--soft);font-size:14px}.body{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0 0}
-.auth{max-width:440px}.auth form,.stackform{display:grid;gap:16px}
+.auth{max-width:440px;margin:0 auto}.auth form,.stackform{display:grid;gap:16px}
 .auth .seg{display:grid;grid-template-columns:1fr 1fr;margin-bottom:24px;border-bottom:1px solid var(--line)}
 .auth .seg a{text-align:center;padding:12px;text-decoration:none;color:var(--soft)}.auth .seg a[aria-current=page]{color:var(--blue);font-weight:700;box-shadow:inset 0 -3px var(--blue)}
 
@@ -204,7 +191,7 @@ a.main{background:var(--blue);color:#fff}
 .kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
 #head{padding:12px 16px}
 }
-@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.hero>div{padding:40px 0 8px}#head .name{width:100%}#head div{width:100%;flex-wrap:nowrap;overflow-x:auto}#head div a{flex:none}.page{padding-top:32px}}
+@media(max-width:760px){#head .name{width:100%}#head div{width:100%;flex-wrap:nowrap;overflow-x:auto}#head div a{flex:none}.page{padding-top:32px}}
 @media(max-width:640px){
 .cols2,.cols3,.cols4,.work>.cols3,.grid,.grid.g3{grid-template-columns:minmax(0,1fr)}
 .stack thead{display:none}
@@ -234,7 +221,6 @@ label.file{position:relative;display:inline-flex;align-items:center;gap:6px;min-
 label.file input{position:absolute;inset:0;width:100%;min-height:0;margin:0;padding:0;opacity:0;cursor:pointer}label.file:focus-within{outline:3px solid #86b7fe;outline-offset:2px}
 #same:empty{display:none}.samemed{display:flex;gap:12px;margin:0}.samemed p{margin:2px 0 6px}.samemed button{background:#fff}
 .full-photo{display:block;max-width:100%;max-height:70dvh;margin:auto;border-radius:6px}
-.goods img{width:100%;height:170px;object-fit:contain;background:#fff;border-radius:6px}
 
 /* ---------- ໃບບິນຂອງລູກຄ້າ ---------- */
 .fee{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px;align-items:center}.mbody h3{margin-bottom:8px}
