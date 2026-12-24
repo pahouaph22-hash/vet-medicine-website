@@ -325,3 +325,11 @@ body:has(#app) footer{background:#fff;color:var(--soft);border-color:#e9ebf3}
 #nav{gap:2px;padding:14px 12px}#nav button{padding:8px 12px;border-radius:10px}
 @media(max-width:640px){.dash .kpi{gap:10px}.dash .kpi div{padding:10px 12px;column-gap:10px}.dash .kpi i,.dash .kpi .warning i{width:34px;height:34px;font-size:15px}.dash .kpi b{font-size:21px}.dash .kpi span{font-size:14px}}
 @media(max-width:640px){.cash .tools button[data-tab]{flex:1 1 100%}}
+/* ກ່ອງຕົວເລກກົດໄດ້ */
+.dash .kpi div{position:relative;padding-inline-end:34px}
+.kpi div::after{content:"";position:absolute;inset-inline-end:16px;top:calc(50% - 4px);width:8px;height:8px;border:solid var(--c);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.kpi button.cover{position:absolute;inset:0;z-index:1;width:100%;min-height:0;padding:0;border:0;border-radius:inherit;background:none}
+.dash .kpi div:has(.cover:hover){box-shadow:0 6px 18px color-mix(in srgb,var(--c) 34%,transparent)}
+dialog.md{width:min(620px,calc(100vw - 24px))}dialog .feed li>span.nw{flex:none}
+.due.neg{background:var(--redbg);color:var(--red)}
+@media(max-width:640px){.dash .kpi div{padding-inline-end:24px}.kpi div::after{inset-inline-end:10px}}
