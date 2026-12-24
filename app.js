@@ -714,5 +714,15 @@ document.addEventListener('change', e => { if (e.target.name === 'file') showSho
 $('dlg').addEventListener('cancel', e => { if (e.target === $('dlg') && $('dlg').className === 'xl' && onSave) { e.preventDefault(); toast('ກົດ "ຍົກເລີກ" ຖ້າຕ້ອງການປິດໂດຍບໍ່ບັນທຶກ'); } });
 addEventListener('hashchange', () => { if ($('dlg').open) $('dlg').close(); draw(); scrollTo(0, 0); });
 sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && db) { user = db = null; draw(); } });
+/* GitHub Pages ໃຫ້ browser ຈື່ index.html ໄວ້ 10 ນາທີ ແລະ ໜ້າທີ່ເປີດຄ້າງບໍ່ໂຫຼດເອງ: ຖ້າມີສະບັບໃໝ່ ໃຫ້ໂຫຼດຄືນເທື່ອດຽວ */
+async function freshen() {
+  const v = t => t?.match(/app\.js\?v=(\d+)/)?.[1], mine = v(document.querySelector('script[src^="app.js"]')?.getAttribute('src'));
+  try {
+    const r = await fetch(location.pathname, { cache: 'reload' }), latest = r.ok && v(await r.text());
+    if (!mine || !latest || +latest <= +mine || $('dlg').open || ['login', 'register', 'account'].includes(page()) || sessionStorage.fresh === latest) return;
+    sessionStorage.fresh = latest; location.reload();
+  } catch { /* ບໍ່ມີອິນເຕີເນັດ: ໃຊ້ໜ້າເດີມຕໍ່ໄປ */ }
+}
+freshen(); document.addEventListener('visibilitychange', () => { if (!document.hidden) freshen(); });
 sb.auth.getSession().then(r => enter(r.data.session)).catch(x => toast(x.message)).finally(() => draw());
 }
