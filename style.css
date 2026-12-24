@@ -157,6 +157,12 @@ textarea{resize:vertical;field-sizing:content;max-height:320px}
 .check{display:flex;gap:10px;align-items:center;font-weight:400}.check input{width:20px;min-height:20px;margin:0;flex:none}
 .note{background:var(--amberbg);color:var(--amber);padding:12px 16px;border-radius:6px;margin:0 0 16px}
 .note.bad{background:var(--redbg);color:var(--red);font-size:17px}.note.ok{background:var(--greenbg);color:var(--green)}
+.lowbox{background:var(--amberbg);color:var(--amber);border:1px solid #ffda6a;border-inline-start:5px solid #ffc107;border-radius:6px;padding:14px 16px;margin-bottom:16px}
+.lowbox h3{font-size:17px;margin-bottom:10px}
+.lowbox ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:6px 12px;max-height:200px;overflow-y:auto}
+.lowbox li{display:flex;align-items:center;gap:8px;background:#fff;color:var(--ink);border-radius:6px;padding:6px 10px}
+.lowbox li>span:first-child{flex:1;overflow-wrap:anywhere;line-height:1.4}.lowbox li small{display:block;color:var(--soft);font-size:13px}.lowbox li .tag,.lowbox li button{flex:none}
+#nav .badge{padding:1px 8px;font-size:13px}
 #toast{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:var(--navy);color:#fff;padding:12px 18px;border-radius:8px;z-index:9}
 #busy{position:fixed;inset:0 0 auto;height:4px;background:var(--sky);z-index:10;animation:b 1s infinite alternate}
 @keyframes b{from{opacity:.35}}

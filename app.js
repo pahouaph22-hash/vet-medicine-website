@@ -1,7 +1,7 @@
 'use strict';
 {
 /* ========== ຕົວຊ່ວຍ ========== */
-const LOW = 20, SOON = 90;
+const LOW = 25, SOON = 90;
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => Number(n || 0).toLocaleString('en-US');
@@ -12,7 +12,7 @@ const sb = window.supabase.createClient(window.APP_CONFIG.url, window.APP_CONFIG
 let user = null, info = { name: 'ລະບົບຄຸ້ມຄອງຂໍ້ມູນຢາ ແລະ ການປິ່ນປົວສັດ', about: '', phone: '', email: '', address: '' };
 let db = null, posts = [], goods = [], tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null;
 
-function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500); }
+function toast(msg, ms = 3500) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms); }
 function explain(e) {
   const m = String(e?.message || e), c = e?.code;
   if (c === '23503') return /delete|still referenced/.test(m + (e.details || '')) ? 'ລົບບໍ່ໄດ້ ເພາະຍັງຖືກໃຊ້ຢູ່ໃນຂໍ້ມູນອື່ນ' : 'ຂໍ້ມູນທີ່ເລືອກບໍ່ຖືກຕ້ອງ';
@@ -115,7 +115,7 @@ const PAGES = {
     <section style="margin-top:48px"><h2>ເຄື່ອງມືເພີ່ມເຕີມ</h2><div class="tools">${TOOLS.filter(t => t[0] !== 'site' || db.admin).map(t => `<button type="button" data-tab="${t[0]}">${icon(t[2])}${t[1]}</button>`).join('')}</div></section>
     <section style="margin-top:48px"><h2>ປ່ຽນລະຫັດຜ່ານ</h2><form data-form="password" class="stackform"><input type="hidden" autocomplete="username" value="${esc(user.email)}">${field('password', 'ລະຫັດຜ່ານໃໝ່', '', 'type="password" minlength="8" autocomplete="new-password" required')}${err}<div><button>ປ່ຽນລະຫັດຜ່ານ</button></div></form></section>
     <section style="margin-top:48px"><p>ເຂົ້າລະບົບດ້ວຍ ${esc(user.email)}</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</section></div>`,
-  manage: () => `<div id="app"><aside id="side"><nav id="nav" aria-label="ລະບົບຈັດການ">${TABS.map(t => `<button type="button" data-tab="${t[0]}"${t[0] === tab ? ' aria-current="page"' : ''}>${icon(t[2])}${t[1]}</button>`).join('')}</nav></aside><main class="work">${VIEWS[tab]()}</main></div>`
+  manage: () => `<div id="app"><aside id="side"><nav id="nav" aria-label="ລະບົບຈັດການ">${TABS.map(t => `<button type="button" data-tab="${t[0]}"${t[0] === tab ? ' aria-current="page"' : ''}>${icon(t[2])}${t[1]}${t[0] === 'med' && lowMeds().length ? ` <span class="badge danger" title="ຢາທີ່ເຫຼືອ ${LOW} ລົງມາ">${lowMeds().length}</span>` : ''}</button>`).join('')}</nav></aside><main class="work">${VIEWS[tab]()}</main></div>`
 };
 function authPage(reg) {
   return `<div class="page"><div class="auth"><div class="seg"><a href="#login"${reg ? '' : ' aria-current="page"'}>ເຂົ້າລະບົບ</a><a href="#register"${reg ? ' aria-current="page"' : ''}>ລົງທະບຽນ</a></div><form data-form="${reg ? 'register' : 'login'}">${reg ? field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}
@@ -131,9 +131,15 @@ const KINDS = [['category', 'ໝວດໝູ່ຢາ', 'ຊື່ໝວດໝ�
 const opts = k => db.options.filter(o => o.kind === k);
 const by = (list, id) => list.find(r => String(r.id) === String(id));
 const nm = (list, id) => by(list, id)?.name ?? '-';
-const level = m => m.qty <= 0 ? 'r' : m.qty < LOW ? 'a' : 'g';
+const level = m => m.qty <= 0 ? 'r' : m.qty <= LOW ? 'a' : 'g';
 const LEVEL = { g: 'ຢາຍັງພຽງພໍ', a: 'ຢາໃກ້ຈະໝົດແລ້ວ', r: 'ຢາໝົດແລ້ວ' }, TONE = { g: 'success', a: 'warning', r: 'danger' };
 const STATUS_COLOR = { 'ຫາຍດີ': '#10b981', 'ດີຂຶ້ນ': '#3b82f6', 'ຍັງຢູ່ໃນການຮັກສາ': '#f59e0b', 'ເສຍຊີວິດ': '#ef4444', 'ສັດຕາຍ': '#ef4444' }, MORE_COLOR = ['#8b5cf6', '#14b8a6', '#ec4899', '#64748b'];
+/* ຢາທີ່ຕ້ອງແຈ້ງເຕືອນ: ໃຊ້ງານຢູ່ ແລະ ເຫຼືອ LOW ລົງມາ. ຢາໃກ້ໝົດຢູ່ກ່ອນ, ຢາທີ່ໝົດແລ້ວຢູ່ທ້າຍ. */
+const lowMeds = () => db.medicines.filter(m => m.active && level(m) !== 'g').sort((a, b) => (a.qty <= 0) - (b.qty <= 0) || a.qty - b.qty || a.name.localeCompare(b.name));
+function lowAlert() {
+  const list = lowMeds(), out = list.filter(m => m.qty <= 0).length; if (!list.length) return '';
+  return `<section class="lowbox" aria-labelledby="lowhead"><h3 id="lowhead">${icon('triangle-exclamation')}ແຈ້ງເຕືອນ: ຢາເຫຼືອ ${LOW} ລົງມາ ${list.length} ລາຍການ (ໃກ້ໝົດ ${list.length - out}, ໝົດແລ້ວ ${out})</h3><ul tabindex="0" aria-labelledby="lowhead">${list.map(m => `<li><span>${esc(medName(m))}<small>${esc(m.code)}</small></span>${tag(level(m), m.qty <= 0 ? 'ໝົດແລ້ວ' : `ເຫຼືອ ${m.qty}`)}${btn('open-same', m.id, 'ປັບຈຳນວນ', 'line')}</li>`).join('')}</ul></section>`;
+}
 const statusColor = (s, i) => STATUS_COLOR[s.name] || MORE_COLOR[i % MORE_COLOR.length];
 function expiry(m) {
   if (!m.exp_date) return ['', 'ບໍ່ມີວັນໝົດອາຍຸ', 'none'];
@@ -249,7 +255,7 @@ const VIEWS = {
     dashData = { st, lv };
     const pickBox = (key, label, list, first) => `<div><span class="flabel">${icon('filter')}${label}</span>${pick(key, list, first)}</div>`;
     const plot = (id, rows) => rows.some(r => r[1]) ? `<div class="plot"><canvas id="${id}" role="img" aria-label="${esc(rows.map(r => r[0] + ' ' + r[1]).join(', '))}"></canvas></div>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>';
-    return top('ສະຫຼຸບຂໍ້ມູນ ແລະ ສະຖິຕິ') + card(`<div class="cols3">${pickBox('da', 'ເລືອກຂໍ້ມູນ ປະເພດສັດ:', opts('animaltype'), '-- ທຸກປະເພດສັດ --')}${pickBox('dc', 'ເລືອກຂໍ້ມູນ ໝວດໝູ່ຢາ:', opts('category'), '-- ທຸກໝວດໝູ່ຢາ --')}${pickBox('dt', 'ເລືອກຂໍ້ມູນ ປະເພດຢາ:', opts('medtype'), '-- ທຸກປະເພດຢາ --')}</div>`, 'soft') +
+    return top('ສະຫຼຸບຂໍ້ມູນ ແລະ ສະຖິຕິ') + lowAlert() + card(`<div class="cols3">${pickBox('da', 'ເລືອກຂໍ້ມູນ ປະເພດສັດ:', opts('animaltype'), '-- ທຸກປະເພດສັດ --')}${pickBox('dc', 'ເລືອກຂໍ້ມູນ ໝວດໝູ່ຢາ:', opts('category'), '-- ທຸກໝວດໝູ່ຢາ --')}${pickBox('dt', 'ເລືອກຂໍ້ມູນ ປະເພດຢາ:', opts('medtype'), '-- ທຸກປະເພດຢາ --')}</div>`, 'soft') +
       `<div class="kpi">${kpi.map(k => `<div class="${k[2]}"><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
       <div class="cols2">${card(`<h3>ສະຖິຕິຜົນການປິ່ນປົວສັດ</h3>${plot('chartTreatment', st.map(s => [s.name, s.n]))}`)}${card(`<h3>ສະຖານະຄັງຢາ (Stock Level)</h3>${plot('chartStock', kpi.slice(1))}`)}</div>` +
       card(`<h3 class="blue">${icon('table')}ຕາຕະລາງສະຫຼຸບທາງສະຖິຕິການປິ່ນປົວສັດ</h3>${table([['ລຳດັບ', 'c'], ['ຊື່ສັດ'], ['ຈຳນວນທັງໝົດ', 'c'], ...st.map(s => [s.name, 'c'])], used.map((a, i) => { const mine = bills.filter(b => b.animal_id === a.id); return [`<b>${i + 1}</b>`, `<b>${esc(a.name)}</b>`, badge('secondary', mine.length), ...st.map(s => `<b class="stat"><i style="background:${s.color}"></i>${mine.filter(b => b.status_id === s.id).length}</b>`)]; }), 'ບໍ່ມີຂໍ້ມູນສະຖິຕິຕາມ Filter ທີ່ເລືອກ')}`) +
@@ -262,7 +268,7 @@ const VIEWS = {
   },
   med() {
     const f = filters, rows = db.medicines.filter(m => (!f.mq || has(`${m.name} ${m.trade_name} ${m.lot_no} ${m.code}`, f.mq)) && eq(f.ms, level(m)) && eq(f.mc, m.category_id));
-    return top('ຈັດການຂໍ້ມູນຢາ', 'edit-med', 'ເພີ່ມຢາໃໝ່', 'success') + card(`<div class="cols3">${pick('ms', Object.entries(LEVEL).map(([id, name]) => ({ id, name })), '-- ທຸກສະຖານະ Stock --')}${pick('mc', opts('category'), '-- ທຸກໝວດໝູ່ --')}${search('mq', 'ຄົ້ນຫາຊື່ຢາ...')}</div>`) +
+    return top('ຈັດການຂໍ້ມູນຢາ', 'edit-med', 'ເພີ່ມຢາໃໝ່', 'success') + lowAlert() + card(`<div class="cols3">${pick('ms', Object.entries(LEVEL).map(([id, name]) => ({ id, name })), '-- ທຸກສະຖານະ Stock --')}${pick('mc', opts('category'), '-- ທຸກໝວດໝູ່ --')}${search('mq', 'ຄົ້ນຫາຊື່ຢາ...')}</div>`) +
       card(table([['ID'], ['ຊື່ຢາ'], ['ໝວດໝູ່ / ປະເພດ'], ['ລາຄາ'], ['ຈຳນວນ'], ['ສະຖານະ'], ['ວັນຜະລິດ'], ['ວັນໝົດອາຍຸ'], ['ຈັດການ', 'act']], rows.map(m => [`<b>${esc(m.code)}</b>`,
         `<span class="withpic">${m.photo ? `<button type="button" class="pic" data-act="view-photo" data-id="${m.id}" aria-label="ເບິ່ງຮູບ ${esc(m.name)}"><img src="${esc(photoUrl(m.photo))}" alt="" loading="lazy"></button>` : `<i class="pic">${icon('pills')}</i>`}<span>${esc(medName(m))}${m.lot_no ? `<small>Lot ${esc(m.lot_no)}</small>` : ''}${m.active ? '' : tag('', 'ປິດໃຊ້ງານ')}${m.instruction ? '' : '<small>ຂໍ້ກຳກັບການໃຊ້: UNVERIFIED</small>'}</span></span>`, esc(`${nm(db.options, m.category_id)} (${nm(db.options, m.type_id)})`), `<span class="nw">${money(m.price)} ກີບ</span>`, `<b>${esc(m.qty)}</b>`, badge(TONE[level(m)], LEVEL[level(m)]),
         `<small class="nw">${esc(m.mfg_date || '-')}</small>`, `<span><small class="nw">${esc(m.exp_date || '-')}</small>${m.exp_date ? tag(...expiry(m)) : ''}</span>`, editDel('med', m.id)]), 'ບໍ່ພົບຢາ'), 'flush');
@@ -281,7 +287,7 @@ const VIEWS = {
   option() {
     const box = k => { const q = filters['s_' + k[0]]; return card(cardTop(k[1], 'edit-option', 'ເພີ່ມ', k[0]) + search('s_' + k[0], 'ຄົ້ນຫາ...') + table([['ID'], [k[2]], ['ຈັດການ', 'act']], opts(k[0]).filter(o => !q || has(o.name, q)).map(o => [`<b>${esc(o.code)}</b>`, esc(o.name), editDel('option', o.id, k[0])]), 'ບໍ່ພົບຂໍ້ມູນ')); };
     return top('ຈັດການໝວດໝູ່ຢາ, ປະເພດຢາ, ປະເພດສັດ, ສະຖານະຢາໃນ Stock ແລະ ສະຖານະການປິ່ນປົວສັດ') + `<div class="cols3">${KINDS.slice(0, 3).map(box).join('')}</div><div class="cols2">${box(KINDS[3])}${card(`<div class="top"><h3 class="blue">ສະຖານະ Stock ຢາ</h3><span class="lock">${icon('lock')}ລະບົບຕັ້ງໃຫ້ເອງ</span></div>` +
-      table([['ID'], ['ຊື່ສະຖານະ'], ['ເງື່ອນໄຂ']], [['SS-001', 'g', `ຈຳນວນ ${LOW} ຂຶ້ນໄປ`], ['SS-002', 'a', `ຈຳນວນຕ່ຳກວ່າ ${LOW}`], ['SS-003', 'r', 'ຈຳນວນ 0']].map(r => [`<b>${r[0]}</b>`, badge(TONE[r[1]], LEVEL[r[1]]), r[2]])))}</div>`;
+      table([['ID'], ['ຊື່ສະຖານະ'], ['ເງື່ອນໄຂ']], [['SS-001', 'g', `ຈຳນວນຫຼາຍກວ່າ ${LOW}`], ['SS-002', 'a', `ຈຳນວນ ${LOW} ລົງມາ`], ['SS-003', 'r', 'ຈຳນວນ 0']].map(r => [`<b>${r[0]}</b>`, badge(TONE[r[1]], LEVEL[r[1]]), r[2]])))}</div>`;
   },
   data: () => top('ຖານຂໍ້ມູນ') + '<p>ດາວໂຫຼດແຕ່ລະຕາຕະລາງເປັນ CSV ເພື່ອສຳຮອງ ຫຼື ເປີດໃນ Excel.</p>' + card(table([['ຕາຕະລາງ'], ['ຈຳນວນແຖວ', 'n'], ['', 'act']], TABLES.map(t => [`<b>${t[1]}</b>`, db[t[0]].length, btn('csv', t[0], icon('download') + 'ດາວໂຫຼດ CSV', 'line')])), 'flush') +
     card('<h3>ປະຫວັດສະຕັອກຫຼ້າສຸດ</h3>' + table([['ເວລາ'], ['ຢາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ເຫດຜົນ']], db.movements.slice(0, 50).map(m => [when(m.created_at, true), `<b>${esc(nm(db.medicines, m.medicine_id))}</b>`, (m.qty > 0 ? '+' : '') + esc(m.qty), esc(m.reason)]))),
@@ -596,7 +602,16 @@ document.addEventListener('submit', async e => {
   const form = e.target, inDialog = form.closest('dialog'), box = form.querySelector('.err'), go = form.querySelector('button.main, button:not([type=button])');
   const job = inDialog ? onSave : FORMS[form.dataset.form]; if (!job || go.disabled) return;
   box.hidden = true; go.disabled = true;
-  try { await job(new FormData(form), form); if (inDialog) { $('dlg').close(); toast('ບັນທຶກສຳເລັດ'); } }
+  const before = inDialog && db ? new Set(lowMeds().map(m => m.id)) : null;
+  try {
+    await job(new FormData(form), form);
+    if (inDialog) {
+      $('dlg').close();
+      const fresh = before && db ? lowMeds().filter(m => !before.has(m.id)) : []; // ຢາທີ່ຫາກໍ່ຫຼຸດລົງຮອດເກນ
+      if (fresh.length) toast(`ບັນທຶກສຳເລັດ. ຢາໃກ້ໝົດ: ${fresh.slice(0, 3).map(m => `${m.name} ເຫຼືອ ${m.qty}`).join(', ')}${fresh.length > 3 ? ` ແລະ ອີກ ${fresh.length - 3} ລາຍການ` : ''}`, 8000);
+      else toast('ບັນທຶກສຳເລັດ');
+    }
+  }
   catch (x) { box.textContent = x.message; box.hidden = false; }
   finally { go.disabled = false; }
 });
