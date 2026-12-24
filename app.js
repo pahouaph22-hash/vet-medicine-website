@@ -133,14 +133,14 @@ const by = (list, id) => list.find(r => String(r.id) === String(id));
 const nm = (list, id) => by(list, id)?.name ?? '-';
 const level = m => m.qty <= 0 ? 'r' : m.qty <= LOW ? 'a' : 'g';
 const LEVEL = { g: 'ຢາຍັງພຽງພໍ', a: 'ຢາໃກ້ຈະໝົດແລ້ວ', r: 'ຢາໝົດແລ້ວ' }, TONE = { g: 'success', a: 'warning', r: 'danger' };
-const STATUS_COLOR = { 'ຫາຍດີ': '#10b981', 'ດີຂຶ້ນ': '#3b82f6', 'ຍັງຢູ່ໃນການຮັກສາ': '#f59e0b', 'ເສຍຊີວິດ': '#ef4444', 'ສັດຕາຍ': '#ef4444' }, MORE_COLOR = ['#8b5cf6', '#14b8a6', '#ec4899', '#64748b'];
+const STATUS_COLOR = { 'ຫາຍດີ': '#00b887', 'ດີຂຶ້ນ': '#0095ff', 'ຍັງຢູ່ໃນການຮັກສາ': '#f59e0b', 'ເສຍຊີວິດ': '#f64e60', 'ສັດຕາຍ': '#f64e60' }, MORE_COLOR = ['#884dff', '#14b8a6', '#ec4899', '#64748b'];
 /* ຢາທີ່ຕ້ອງແຈ້ງເຕືອນ: ໃຊ້ງານຢູ່ ແລະ ເຫຼືອ LOW ລົງມາ. ຢາໃກ້ໝົດຢູ່ກ່ອນ, ຢາທີ່ໝົດແລ້ວຢູ່ທ້າຍ. */
 const lowMeds = () => db.medicines.filter(m => m.active && level(m) !== 'g').sort((a, b) => (a.qty <= 0) - (b.qty <= 0) || a.qty - b.qty || a.name.localeCompare(b.name));
 function lowAlert() {
   const list = lowMeds(), out = list.filter(m => m.qty <= 0).length; if (!list.length) return '';
   return `<section class="lowbox" aria-labelledby="lowhead"><h3 id="lowhead">${icon('triangle-exclamation')}ແຈ້ງເຕືອນ: ຢາເຫຼືອ ${LOW} ລົງມາ ${list.length} ລາຍການ (ໃກ້ໝົດ ${list.length - out}, ໝົດແລ້ວ ${out})</h3><ul tabindex="0" aria-labelledby="lowhead">${list.map(m => `<li><span>${esc(medName(m))}<small>${esc(m.code)}</small></span>${tag(level(m), m.qty <= 0 ? 'ໝົດແລ້ວ' : `ເຫຼືອ ${m.qty}`)}${btn('open-same', m.id, 'ປັບຈຳນວນ', 'line')}</li>`).join('')}</ul></section>`;
 }
-const STOCK = { g: '#10b981', a: '#f59e0b', r: '#ef4444' }, MONTHS = ['ມ.ກ', 'ກ.ພ', 'ມີ.ນ', 'ມ.ສ', 'ພ.ພ', 'ມິ.ຖ', 'ກ.ລ', 'ສ.ຫ', 'ກ.ຍ', 'ຕ.ລ', 'ພ.ຈ', 'ທ.ວ'];
+const STOCK = { g: '#00b887', a: '#f59e0b', r: '#f64e60' }, HUES = ['violet', 'blue', 'green', 'orange', 'pink'], MONTHS = ['ມ.ກ', 'ກ.ພ', 'ມີ.ນ', 'ມ.ສ', 'ພ.ພ', 'ມິ.ຖ', 'ກ.ລ', 'ສ.ຫ', 'ກ.ຍ', 'ຕ.ລ', 'ພ.ຈ', 'ທ.ວ'];
 const statusColor = (s, i) => STATUS_COLOR[s.name] || MORE_COLOR[i % MORE_COLOR.length];
 function expiry(m) {
   if (!m.exp_date) return ['', 'ບໍ່ມີວັນໝົດອາຍຸ', 'none'];
@@ -255,8 +255,8 @@ const VIEWS = {
     const used = db.animals.filter(a => bills.some(b => b.animal_id === a.id));
     const total = st.reduce((n, s) => n + s.n, 0), share = (n, all) => all ? Math.round(n / all * 100) : 0;
     /* 6 ເດືອນຫຼ້າສຸດ, ນັບຈາກເດືອນປັດຈຸບັນ */
-    const [y, mo] = db.today.split('-').map(Number), months = [5, 4, 3, 2, 1, 0].map(k => { const d = new Date(Date.UTC(y, mo - 1 - k, 1)); return { key: d.toISOString().slice(0, 7), name: `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`, n: 0 }; });
-    bills.forEach(b => { const m = months.find(x => x.key === when(b.visit_at).slice(0, 7)); if (m) m.n++; });
+    const [y, mo] = db.today.split('-').map(Number), months = [5, 4, 3, 2, 1, 0].map(k => { const d = new Date(Date.UTC(y, mo - 1 - k, 1)); return { key: d.toISOString().slice(0, 7), name: `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`, n: 0, by: {} }; });
+    bills.forEach(b => { const m = months.find(x => x.key === when(b.visit_at).slice(0, 7)); if (m) { m.n++; m.by[b.status_id] = (m.by[b.status_id] || 0) + 1; } });
     const cats = opts('category').map(c => { const mine = meds.filter(m => m.category_id === c.id), n = k => mine.filter(m => level(m) === k).length; return { name: c.name, all: mine.length, g: n('g'), a: n('a'), r: n('r') }; }).filter(c => c.all);
     dashData = { st, months, cats };
     const next = dues().filter(d => daysTo(d.date) >= 0 && eq(f.da, by(db.animals, d.p.animal_id)?.type_id)).slice(0, 5);
@@ -264,17 +264,18 @@ const VIEWS = {
     const plot = (id, rows, style = '') => rows.some(r => r[1]) ? `<div class="plot"${style}><canvas id="${id}" role="img" aria-label="${esc(rows.map(r => r[0] + ' ' + r[1]).join(', '))}"></canvas></div>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>';
     const panel = (title, sub, html, cls = '') => `<section class="card ${cls}"><h3>${title}</h3><p class="hint">${sub}</p>${html}</section>`;
     const key = (color, name, n, all) => `<li><i style="background:${color}"></i><span>${esc(name)}</span><b>${n}</b>${all === undefined ? '' : `<small>${share(n, all)}%</small>`}</li>`;
+    const dot = (hue, ic) => `<i class="dot ${hue}">${icon(ic)}</i>`, hueOf = id => HUES[db.animals.findIndex(a => a.id === id) % HUES.length] || HUES[0];
     const feed = (rows, empty) => rows.length ? `<ul class="feed">${rows.join('')}</ul>` : `<div class="none">${empty}</div>`;
     return `<div class="dash"><div class="top"><div><h2>ສະຫຼຸບຂໍ້ມູນ ແລະ ສະຖິຕິ</h2><p class="hint">${esc(db.shop.name)} · ຂໍ້ມູນວັນທີ ${esc(db.today)}</p></div></div>` +
       lowAlert() + card(`<div class="cols3">${pickBox('da', 'ເລືອກຂໍ້ມູນ ປະເພດສັດ:', opts('animaltype'), '-- ທຸກປະເພດສັດ --')}${pickBox('dc', 'ເລືອກຂໍ້ມູນ ໝວດໝູ່ຢາ:', opts('category'), '-- ທຸກໝວດໝູ່ຢາ --')}${pickBox('dt', 'ເລືອກຂໍ້ມູນ ປະເພດຢາ:', opts('medtype'), '-- ທຸກປະເພດຢາ --')}</div>`, 'filters') +
       `<div class="kpi">${kpi.map((k, i) => `<div class="${k[2]}"><i>${icon(k[3])}</i><span>${k[0]}</span><b>${k[1]}</b><small>${i ? `${share(k[1], meds.length)}% ຂອງຢາທັງໝົດ` : `${cats.length} ໝວດໝູ່`}</small></div>`).join('')}</div>
-      <div class="cols75">${panel('ການປິ່ນປົວແຕ່ລະເດືອນ', `6 ເດືອນຫຼ້າສຸດ · ເດືອນນີ້ ${months[5].n} ຄັ້ງ`, plot('chartVisits', months.map(m => [m.name, m.n])))}
+      <div class="cols75">${panel('ການປິ່ນປົວແຕ່ລະເດືອນ', `6 ເດືອນຫຼ້າສຸດ · ເດືອນນີ້ ${months[5].n} ຄັ້ງ`, (months.some(m => m.n) ? `<ul class="keys row">${st.map(s => key(s.color, s.name, months.reduce((n, m) => n + (m.by[s.id] || 0), 0))).join('')}</ul>` : '') + plot('chartVisits', months.map(m => [m.name, m.n])))}
       ${panel('ສະຖິຕິຜົນການປິ່ນປົວສັດ', 'ຈຳນວນຄັ້ງ ແຍກຕາມສະຖານະ', total ? `<div class="ring">${plot('chartTreatment', st.map(s => [s.name, s.n]))}<p><b>${total}</b>ຄັ້ງ</p></div><ul class="keys">${st.map(s => key(s.color, s.name, s.n, total)).join('')}</ul>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>')}</div>
       <div class="cols75">${panel('ສະຖານະຄັງຢາ (Stock Level)', 'ຈຳນວນລາຍການຢາ ແຍກຕາມໝວດໝູ່', `<ul class="keys row">${key(STOCK.g, 'ຢາຍັງພຽງພໍ', lv.g)}${key(STOCK.a, 'ຢາໃກ້ໝົດ', lv.a)}${key(STOCK.r, 'ຢາໝົດແລ້ວ', lv.r)}</ul>${plot('chartStock', cats.map(c => [c.name, c.all]), ` style="height:${Math.max(120, cats.length * 44 + 36)}px"`)}`)}
-      ${panel('ນັດໝາຍຕໍ່ໄປ', 'ກວດຄືນ, ວັກຊີນ ແລະ ຖ່າຍພະຍາດ', feed(next.map(d => `<li><span>${esc(d.p.name || nm(db.animals, d.p.animal_id))}<small>${esc(d.what)}</small></span>${dueTag(d.date)}</li>`), 'ຍັງບໍ່ມີນັດໝາຍ'))}</div>
+      ${panel('ນັດໝາຍຕໍ່ໄປ', 'ກວດຄືນ, ວັກຊີນ ແລະ ຖ່າຍພະຍາດ', feed(next.map(d => `<li>${dot(hueOf(d.p.animal_id), 'calendar-check')}<span>${esc(d.p.name || nm(db.animals, d.p.animal_id))}<small>${esc(d.what)}</small></span>${dueTag(d.date)}</li>`), 'ຍັງບໍ່ມີນັດໝາຍ'))}</div>
       <div class="cols75">${panel(`ຢາໝົດອາຍຸ ຫຼື ໃກ້ໝົດອາຍຸ (${SOON} ມື້)`, 'ຮຽງຕາມວັນໝົດອາຍຸ', table([['ID'], ['ຊື່ຢາ'], ['ຈຳນວນ', 'c'], ['ວັນໝົດອາຍຸ'], ['ເຫດຜົນ']], warn.map(m => [esc(m.code), `<b>${esc(m.name)}</b>`, esc(m.qty), `<span class="nw">${esc(m.exp_date)}</span>`, tag(...expiry(m))]), 'ບໍ່ມີຢາໝົດອາຍຸ ຫຼື ໃກ້ໝົດອາຍຸ'))}
-      ${panel('ການປິ່ນປົວຫຼ້າສຸດ', '5 ຄັ້ງຫຼ້າສຸດ', feed(bills.slice(0, 5).map(b => `<li><span>${esc(by(db.patients, b.patient_id)?.name || nm(db.animals, b.animal_id))}<small>${esc(b.diagnosis || b.symptoms || b.code)}</small></span><small class="nw">${when(b.visit_at)}</small></li>`), 'ຍັງບໍ່ມີການປິ່ນປົວ'))}</div>` +
-      card(`<h3>ຕາຕະລາງສະຫຼຸບທາງສະຖິຕິການປິ່ນປົວສັດ</h3>${table([['ລຳດັບ', 'c'], ['ຊື່ສັດ'], ['ຈຳນວນທັງໝົດ', 'c'], ...st.map(s => [s.name, 'c'])], used.map((a, i) => { const mine = bills.filter(b => b.animal_id === a.id); return [i + 1, `<b>${esc(a.name)}</b>`, `<b>${mine.length}</b>`, ...st.map(s => `<span class="stat"><i style="background:${s.color}"></i>${mine.filter(b => b.status_id === s.id).length}</span>`)]; }), 'ບໍ່ມີຂໍ້ມູນສະຖິຕິຕາມ Filter ທີ່ເລືອກ')}`) + '</div>';
+      ${panel('ການປິ່ນປົວຫຼ້າສຸດ', '5 ຄັ້ງຫຼ້າສຸດ', feed(bills.slice(0, 5).map(b => `<li>${dot(hueOf(b.animal_id), 'paw')}<span>${esc(by(db.patients, b.patient_id)?.name || nm(db.animals, b.animal_id))}<small>${esc(b.diagnosis || b.symptoms || b.code)}</small></span><small class="nw">${when(b.visit_at)}</small></li>`), 'ຍັງບໍ່ມີການປິ່ນປົວ'))}</div>` +
+      card(`<h3>ຕາຕະລາງສະຫຼຸບທາງສະຖິຕິການປິ່ນປົວສັດ</h3>${table([['ລຳດັບ', 'c'], ['ຊື່ສັດ'], ['ສັດສ່ວນ'], ['ຈຳນວນທັງໝົດ', 'c'], ...st.map(s => [s.name, 'c'])], used.map((a, i) => { const mine = bills.filter(b => b.animal_id === a.id); return [i + 1, `<b>${esc(a.name)}</b>`, `<span class="share ${hueOf(a.id)}"><i><u style="width:${share(mine.length, bills.length)}%"></u></i><b>${share(mine.length, bills.length)}%</b></span>`, `<b>${mine.length}</b>`, ...st.map(s => `<span class="stat"><i style="background:${s.color}"></i>${mine.filter(b => b.status_id === s.id).length}</span>`)]; }), 'ບໍ່ມີຂໍ້ມູນສະຖິຕິຕາມ Filter ທີ່ເລືອກ')}`) + '</div>';
   },
   bill() {
     const p = by(db.patients, openId); if (p) return patientPage(p);
@@ -585,7 +586,7 @@ function paintCharts(animate) {
   }
   const { st, months, cats } = dashData, noGrid = { grid: { display: false }, border: { display: false } }, whole = { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e8edf3' }, border: { display: false } };
   const clean = { ...base, plugins: { legend: { display: false } } };
-  add('chartVisits', { type: 'line', data: { labels: months.map(m => m.name), datasets: [{ label: 'ຈຳນວນຄັ້ງ', data: months.map(m => m.n), borderColor: '#0d6efd', borderWidth: 2, backgroundColor: '#0d6efd1a', fill: true, pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: '#0d6efd', pointBorderColor: '#fff', pointBorderWidth: 2 }] }, options: { ...clean, interaction: { mode: 'index', intersect: false }, scales: { x: noGrid, y: { ...whole, suggestedMax: 4 } } } });
+  add('chartVisits', { type: 'bar', data: { labels: months.map(m => m.name), datasets: st.map(s => ({ label: s.name, data: months.map(m => m.by[s.id] || 0), backgroundColor: s.color, maxBarThickness: 24, borderRadius: 4, borderColor: '#fff', borderWidth: { top: 2 }, borderSkipped: false })) }, options: { ...clean, interaction: { mode: 'index', intersect: false }, scales: { x: { ...noGrid, stacked: true }, y: { ...whole, stacked: true, suggestedMax: 4 } } } });
   add('chartTreatment', { type: 'doughnut', data: { labels: st.map(s => s.name), datasets: [{ data: st.map(s => s.n), backgroundColor: st.map(s => s.color), borderColor: '#fff', borderWidth: 2 }] }, options: { ...clean, cutout: '74%' } });
   const bar = (label, k) => ({ label, data: cats.map(c => c[k]), backgroundColor: STOCK[k], maxBarThickness: 20, borderColor: '#fff', borderWidth: { right: 2 }, borderSkipped: false });
   add('chartStock', { type: 'bar', data: { labels: cats.map(c => c.name), datasets: [bar('ຢາຍັງພຽງພໍ', 'g'), bar('ຢາໃກ້ໝົດ', 'a'), bar('ຢາໝົດແລ້ວ', 'r')] }, options: { ...clean, indexAxis: 'y', interaction: { mode: 'index', axis: 'y', intersect: false }, scales: { x: { ...whole, stacked: true }, y: { ...noGrid, stacked: true } } } });
