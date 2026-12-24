@@ -218,6 +218,18 @@ a.main{background:var(--blue);color:#fff}
 }
 @media(min-width:641px){.stack td:not(:has(small)):not(:has(.tag)){word-break:keep-all;overflow-wrap:normal;hyphens:none}}
 
+/* ---------- ຮູບຢາ ---------- */
+.withpic{display:flex;align-items:center;gap:10px}
+.pic{display:grid;place-items:center;width:48px;height:48px;min-height:0;padding:0;flex:none;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:var(--fill);color:#94a3b8;font-size:18px}
+button .pic .ic,.pic .ic{margin:0}.pic img{width:100%;height:100%;object-fit:cover}
+.pic.big{width:104px;height:104px;font-size:34px}.pic.big img,.samemed .pic img{object-fit:contain;background:#fff}
+.photo{display:flex;align-items:center;gap:14px;margin-bottom:14px}.photo .quick{margin-top:8px}
+label.file{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:1px solid #198754;border-radius:6px;color:#198754;font-weight:500;cursor:pointer}label.file:hover{background:var(--greenbg)}
+label.file input{position:absolute;inset:0;width:100%;min-height:0;margin:0;padding:0;opacity:0;cursor:pointer}label.file:focus-within{outline:3px solid #86b7fe;outline-offset:2px}
+#same:empty{display:none}.samemed{display:flex;gap:12px;margin:0}.samemed p{margin:2px 0 6px}.samemed button{background:#fff}
+.full-photo{display:block;max-width:100%;max-height:70dvh;margin:auto;border-radius:6px}
+.goods img{width:100%;height:170px;object-fit:contain;background:#fff;border-radius:6px}
+
 /* ---------- ໃບບິນຂອງລູກຄ້າ ---------- */
 .fee{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px;align-items:center}.mbody h3{margin-bottom:8px}
 .mbody td input{min-width:110px}.pay{margin-top:16px}
