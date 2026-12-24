@@ -302,3 +302,12 @@ body:has(#app) footer{background:#fff;color:var(--soft);border-color:#e9ebf3}
 .share{display:flex;align-items:center;gap:12px;min-width:150px}.share i{flex:1;height:6px;border-radius:6px;background:var(--h2);overflow:hidden}.share u{display:block;height:100%;border-radius:6px;background:var(--h1)}.share b{min-width:3.4em;text-align:center;padding:1px 8px;border-radius:8px;background:var(--h2);color:var(--h1);font-size:14px}
 @media(max-width:900px){#side{border:0;border-bottom:1px solid #e9ebf3}#nav{padding:10px 12px}#nav button,#nav button[aria-current=page]{border:0;padding:8px 14px}#nav button[aria-current=page]{box-shadow:none}}
 @media(max-width:640px){.dash .kpi div{padding:14px}.dash .kpi i,.dash .kpi .warning i{width:36px;height:36px;margin-bottom:10px;border-radius:50%}.stack td>.share{justify-self:stretch}}
+/* ກ່ອງຕົວເລກ 4 ອັນ: ພື້ນໄລ່ສີ, ຕົວອັກສອນ ແລະ ຕົວເລກສີດຽວກັບກ່ອງ */
+.dash .kpi .primary{background:linear-gradient(135deg,#f3efff,#d5cbff);--c:#6d4df2;--k:#4a2bc2}
+.dash .kpi .success{background:linear-gradient(135deg,#e3fbf0,#aaf0d2);--c:#00915f;--k:#00593b}
+.dash .kpi .warning{background:linear-gradient(135deg,#fff6df,#ffd98f);--c:#d97706;--k:#7f3d00}
+.dash .kpi .danger{background:linear-gradient(135deg,#ffecf0,#ffc0cd);--c:#e0365c;--k:#a01239}
+.dash .kpi div{box-shadow:0 6px 18px color-mix(in srgb,var(--c) 16%,transparent)}
+.dash .kpi span,.dash .kpi b,.dash .kpi small{color:var(--k)}
+.dash .kpi span{font-size:17px}.dash .kpi b{font-size:40px}.dash .kpi small{font-weight:500}
+@media(max-width:640px){.dash .kpi span{font-size:16px}.dash .kpi b{font-size:32px}}
