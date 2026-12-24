@@ -127,7 +127,6 @@ dialog.xl .mhead{position:sticky;top:0;z-index:2}dialog.xl .mfoot{position:stick
 .left{margin:0;font-size:14px;color:var(--green)}.left:empty{display:none}.left.over{color:var(--red);font-weight:600}
 .oldowner .note{margin:0}.oldowner button{background:#fff;margin:2px}
 h3 small.hint{font-weight:400;margin-inline-start:8px}
-.need{border-color:#dc3545;box-shadow:0 0 0 3px #dc354533}
 .quick{display:flex;flex-wrap:wrap;gap:8px}
 .hint{color:var(--soft);font-size:14px;margin:0}
 .who{margin:0 0 12px}.who .ic{color:var(--blue);margin-inline-end:8px}

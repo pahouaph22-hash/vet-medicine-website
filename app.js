@@ -291,13 +291,17 @@ function medRow(i) {
 const datalist = (id, list) => `<datalist id="${id}">${[...new Set(list.filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
 const people = () => datalist('people', [...db.bills.flatMap(b => [b.vet_name, b.prescriber, b.dispenser]), ...db.preventions.map(v => v.vet_name)]);
 const block = (n, title, html) => `<section class="block"><h3><i>${n}</i>${title}</h3><div class="grid g3">${html}</div></section>`;
-const placeText = f => { const d = by(db.districts, f.district_id.value); return d && f.village.value.trim() ? `${f.village.value.trim()}, ${d.name}, ${nm(db.provinces, d.province_id)}` : ''; };
-/* ທີ່ຢູ່: ໃຊ້ອັນທີ່ເລືອກໄວ້ໃນໜ້າກ່ອນ. ສະແດງຊ່ອງສະເພາະເມື່ອຍັງບໍ່ຄົບ ຫຼື ກົດປ່ຽນ. */
+/* ທີ່ຢູ່: ໃຊ້ອັນທີ່ເລືອກໄວ້ໃນໜ້າກ່ອນ. ຟອມຖາມສະເພາະສ່ວນທີ່ຍັງຂາດ ຫຼື ເມື່ອກົດປ່ຽນ. */
+function showPlace(form, all) {
+  const f = form.elements, d = by(db.districts, f.district_id.value), v = f.village.value.trim(), hide = (c, on) => { form.querySelector(c).hidden = on; };
+  form.querySelector('.placetext').textContent = d ? [v, d.name, nm(db.provinces, d.province_id)].filter(Boolean).join(', ') : v;
+  hide('.villagebox', !all && !!v); hide('.placebox', !all && !!d); hide('.placeline', all || !(d || v));
+}
 function ownerBlock(o) {
-  const d = o ? o.district_id : filters.bd, prov = o ? by(db.districts, d)?.province_id : filters.bp, village = o ? o.village : (filters.bv || '').trim(), ready = !!(d && village);
-  return block(1, 'ຂໍ້ມູນເຈົ້າຂອງສັດ', `<input type="hidden" name="owner_id" value="${o?.id ?? ''}">${field('owner_name', 'ຊື່-ນາມສະກຸນ', o?.name, 'required maxlength="200" autocomplete="off" list="owners" placeholder="ພິມຊື່ເຈົ້າຂອງ"')}${field('phone', 'ເບີໂທລະສັບ', o?.phone, 'type="tel" maxlength="40" autocomplete="off"')}
-    <div class="placeline"${ready ? '' : ' hidden'}><span class="hint">ທີ່ຢູ່</span><div><span class="placetext">${ready ? esc(`${village}, ${nm(db.districts, d)}, ${nm(db.provinces, prov)}`) : ''}</span> ${btn('edit-place', '', 'ປ່ຽນ', 'line')}</div></div>
-    <div class="full grid g3 placebox"${ready ? ' hidden' : ''}>${field('village', 'ບ້ານ', village, 'required maxlength="200"')}${select('province', 'ແຂວງ', optionsOf(db.provinces, prov, '-- ເລືອກແຂວງ --'))}${select('district_id', 'ເມືອງ', distOpts(prov, d))}</div>
+  const d = o ? o.district_id : filters.bd, prov = o ? by(db.districts, d)?.province_id : filters.bp, village = o ? o.village : (filters.bv || '').trim();
+  return block(1, 'ຂໍ້ມູນເຈົ້າຂອງສັດ', `<input type="hidden" name="owner_id" value="${o?.id ?? ''}">${field('owner_name', 'ຊື່-ນາມສະກຸນ', o?.name, 'required maxlength="200" autocomplete="off" list="owners" placeholder="ພິມຊື່ເຈົ້າຂອງ"')}${field('phone', 'ເບີໂທລະສັບ', o?.phone, 'type="tel" maxlength="40" autocomplete="off"')}${field('village', 'ບ້ານ', village, 'required maxlength="200" placeholder="ພິມຊື່ບ້ານ"', 'villagebox')}
+    <div class="full grid placebox">${select('province', 'ແຂວງ', optionsOf(db.provinces, prov, '-- ເລືອກແຂວງ --'))}${select('district_id', 'ເມືອງ', distOpts(prov, d))}</div>
+    <div class="placeline"><span class="hint">ທີ່ຢູ່</span><div><span class="placetext"></span> ${btn('edit-place', '', 'ປ່ຽນ', 'line')}</div></div>
     <div class="full oldowner" hidden></div><datalist id="owners">${db.owners.map(x => `<option value="${esc(ownerLabel(x))}">`).join('')}</datalist>`);
 }
 const ownerLabel = o => `${o.name} · ${o.phone || o.code}`;
@@ -345,21 +349,15 @@ const distOpts = (prov, val) => optionsOf(prov ? db.districts.filter(d => eq(pro
 const EDIT = {
   patient(id, ownerId) {
     const p = by(db.patients, id) || {}, o = by(db.owners, p.owner_id || ownerId);
-    if (id) return openForm('ແກ້ໄຂຂໍ້ມູນສັດ ' + p.code, '<p class="hint">ແກ້ຂໍ້ມູນເຈົ້າຂອງບ່ອນນີ້ ຈະປ່ຽນກັບສັດທຸກໂຕຂອງລາວ.</p>' + ownerBlock(o) + animalBlock(p) + block(3, 'ຂໍ້ມູນສຸຂະພາບທີ່ຕ້ອງຮູ້', healthFields(p)), async fd => {
+    if (id) return void (openForm('ແກ້ໄຂຂໍ້ມູນສັດ ' + p.code, '<p class="hint">ແກ້ຂໍ້ມູນເຈົ້າຂອງບ່ອນນີ້ ຈະປ່ຽນກັບສັດທຸກໂຕຂອງລາວ.</p>' + ownerBlock(o) + animalBlock(p) + block(3, 'ຂໍ້ມູນສຸຂະພາບທີ່ຕ້ອງຮູ້', healthFields(p)), async fd => {
       await run(sb.rpc('save_patient', { p: readPatient(Object.fromEntries(fd), p) })); await loadShop(); draw();
-    }, { size: 'xl', icon: 'paw' });
-    /* ທີ່ຢູ່ຕ້ອງເລືອກໃນໜ້ານີ້ກ່ອນ, ຟອມຈຶ່ງບໍ່ຕ້ອງຖາມ */
-    const miss = o ? '' : !filters.bp ? 'bp' : !filters.bd ? 'bd' : !(filters.bv || '').trim() ? 'bv' : '';
-    if (miss) {
-      sec = 'find'; draw(false); const x = document.querySelector(`[data-f=${miss}]`); x.classList.add('need'); x.focus();
-      return toast({ bp: 'ເລືອກແຂວງກ່ອນ', bd: 'ເລືອກເມືອງກ່ອນ', bv: 'ພິມຊື່ບ້ານກ່ອນ' }[miss] + ' ແລ້ວກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່"');
-    }
+    }, { size: 'xl', icon: 'paw' }), showPlace($('dlg').querySelector('form')));
     billOld = {};
     openForm('ເພີ່ມບັດປິ່ນປົວໃໝ່', ownerBlock(o) + animalBlock(p) + visitBlocks({}, p, null, 3) + people(), async fd => {
       const visit = readVisit(fd), saved = await run(sb.rpc('save_new_visit', { p: { patient: readPatient(visit, {}), visit } }));
       await loadShop(); openId = String(saved); draw(); scrollTo(0, 0);
     }, { size: 'xl', icon: 'stethoscope' });
-    showOwner($('dlg').querySelector('form'));
+    const form = $('dlg').querySelector('form'); showPlace(form); showOwner(form);
   },
   prevention(id, patientId) {
     const v = by(db.preventions, id) || { given_on: when(Date.now()) };
@@ -493,12 +491,12 @@ document.addEventListener('click', async e => {
   else if (act === 'back') { openId = ''; draw(); scrollTo(0, 0); }
   else if (act === 'add-row') { $('rows').querySelector('.note')?.remove(); $('rows').insertAdjacentHTML('beforeend', medRow()); const row = $('rows').lastElementChild, start = row.querySelector('[name=start_date]'); if (start) { start.value = b.form.elements.visit_at.value.slice(0, 10); row.querySelector('select').focus(); } }
   else if (act === 'rm-row') { b.closest('.rx').remove(); showLeft(); }
-  else if (act === 'edit-place') { const x = b.form; x.querySelector('.placeline').hidden = true; x.querySelector('.placebox').hidden = false; x.elements.village.focus(); }
+  else if (act === 'edit-place') { showPlace(b.form, true); b.form.elements.village.focus(); }
   else if (act === 'new-owner') {
-    const x = b.form, f = x.elements, ready = !!(filters.bd && (filters.bv || '').trim());
+    const x = b.form, f = x.elements;
     ['owner_id', 'owner_name', 'phone'].forEach(k => { f[k].value = ''; });
-    f.village.value = ready ? filters.bv.trim() : ''; f.province.value = ready ? filters.bp : ''; f.district_id.innerHTML = distOpts(f.province.value, ready ? filters.bd : '');
-    x.querySelector('.placetext').textContent = placeText(f); x.querySelector('.placeline').hidden = !ready; x.querySelector('.placebox').hidden = ready; showOwner(x); f.owner_name.focus();
+    f.village.value = (filters.bv || '').trim(); f.province.value = filters.bp || ''; f.district_id.innerHTML = distOpts(filters.bp, filters.bd);
+    showPlace(x); showOwner(x); f.owner_name.focus();
   }
   else if (act === 'in-days') { const f = b.form.elements; f.next_visit.value = new Date(Date.parse(f.visit_at.value.slice(0, 10)) + id * 864e5).toISOString().slice(0, 10); }
   else if (act === 'view-bill') viewBill(id);
@@ -508,7 +506,7 @@ document.addEventListener('click', async e => {
 });
 function onFilter(e) {
   const k = e.target.dataset.f; if (!k) return;
-  filters[k] = e.target.value; if (k === 'bp') filters.bd = '';
+  filters[k] = e.target.value; if (k === 'bp') filters.bd = ''; if (k === 'bp' || k === 'bd') filters.bv = '';
   const pos = e.target.type === 'search' ? e.target.selectionStart : null; draw(false);
   const again = document.querySelector(`[data-f="${k}"]`); again.focus(); if (pos !== null) again.setSelectionRange(pos, pos);
 }
@@ -517,7 +515,7 @@ document.addEventListener('compositionend', e => { if (e.target.type === 'search
 function fillOwner(form, o) {
   const f = form.elements, prov = by(db.districts, o.district_id)?.province_id;
   f.owner_id.value = o.id; f.owner_name.value = o.name; f.phone.value = o.phone; f.village.value = o.village; f.province.value = prov; f.district_id.innerHTML = distOpts(prov, o.district_id);
-  form.querySelector('.placetext').textContent = placeText(f); form.querySelector('.placeline').hidden = false; form.querySelector('.placebox').hidden = true; showOwner(form);
+  showPlace(form); showOwner(form);
 }
 const digitsOf = s => s.replace(/\D/g, '');
 document.addEventListener('change', e => {
