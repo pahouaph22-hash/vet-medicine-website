@@ -168,6 +168,18 @@ function dues() {
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 function dueTag(d) { const n = daysTo(d); return n < 0 ? tag('r', `ກາຍນັດ ${-n} ມື້`) : n === 0 ? tag('a', 'ມື້ນີ້') : tag(n <= 7 ? 'a' : 'g', `ອີກ ${n} ມື້`); }
+function billRows() {
+  const f = filters, rows = db.bills.filter(b => { const d = by(db.districts, b.district_id), a = by(db.animals, b.animal_id); return eq(f.bs, b.status_id) && eq(f.bd, b.district_id) && eq(f.bp, d?.province_id) && (!f.bk || has(nm(db.options, a.type_id), f.bk) || has(a.name, f.bk)); });
+  return card(table([['ID'], ['ຊື່ສັດ'], ['ເຈົ້າຂອງສັດ'], ['ບ້ານ/ເມືອງ/ແຂວງ'], ['ສະຖານະປິ່ນປົວ'], ['ວັນທີກວດ'], ['ຈັດການ', 'act']], rows.map(b => { const p = by(db.patients, b.patient_id); return [`<b>${esc(b.code)}</b>`, `<span>${esc(p.name)}<small>${esc(kindOf(p))}</small></span>`, esc(b.owner_name), esc(place(b)), badge('info', nm(db.options, b.status_id)), `<small class="nw">${when(b.visit_at, true)}</small>`, iconBtn('view-bill', b.id, 'eye', 'ເບິ່ງລາຍລະອຽດ', 'info') + editDel('bill', b.id)]; }), 'ບໍ່ພົບບັດປິ່ນປົວ'), 'flush');
+}
+/* ຊ່ອງປະເພດສັດ: ພິມຕົວອັກສອນ ແລ້ວລາຍຊື່ທີ່ກົງກັນຂຶ້ນມາ. ອັນທີ່ຂຶ້ນຕົ້ນດ້ວຍຕົວທີ່ພິມ ຢູ່ກ່ອນ. */
+function showKinds(open) {
+  const box = $('kind'), list = $('kinds'), q = box.value.trim().toLowerCase(), names = [...new Set([...opts('animaltype'), ...db.animals].map(x => x.name))], exact = names.some(n => n.toLowerCase() === q);
+  const hits = names.filter(n => !q || exact || has(n, q)).sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q));
+  list.innerHTML = hits.map((n, i) => `<li role="option" id="kind${i}" aria-selected="false">${esc(n)}</li>`).join('') || '<li class="hint">ບໍ່ພົບປະເພດສັດນີ້</li>';
+  list.hidden = !open; box.setAttribute('aria-expanded', open); box.removeAttribute('aria-activedescendant');
+}
+function setKind(v, open) { filters.bk = $('kind').value = v; $('bills').innerHTML = billRows(); showKinds(open); }
 const SEC = {
   find() {
     const f = filters, q = f.hq, digits = String(q || '').replace(/\D/g, ''), last = new Map();
@@ -182,9 +194,9 @@ const SEC = {
       (rows.length > 50 ? `<p>ສະແດງ 50 ຈາກ ${rows.length} ໂຕ. ພິມຄົ້ນຫາເພື່ອຫາໂຕອື່ນ.</p>` : '');
   },
   list() {
-    const f = filters, rows = db.bills.filter(b => { const d = by(db.districts, b.district_id), p = by(db.patients, b.patient_id); return eq(f.bs, b.status_id) && eq(f.bd, b.district_id) && eq(f.bp, d?.province_id) && (!f.bq || has(`${b.code} ${b.owner_name} ${p.name} ${p.code} ${nm(db.animals, b.animal_id)} ${b.diagnosis}`, f.bq)); });
-    return card(`<div class="cols4">${pick('bp', db.provinces, '-- ທຸກແຂວງ --')}${pick('bd', f.bp ? db.districts.filter(d => eq(f.bp, d.province_id)) : [], '-- ທຸກເມືອງ --')}${pick('bs', opts('status'), '-- ທຸກສະຖານະ --')}${search('bq', 'ຄົ້ນຫາ (ເຈົ້າຂອງ, ສັດ, ພະຍາດ...)')}</div>`) +
-      card(table([['ID'], ['ຊື່ສັດ'], ['ເຈົ້າຂອງສັດ'], ['ບ້ານ/ເມືອງ/ແຂວງ'], ['ສະຖານະປິ່ນປົວ'], ['ວັນທີກວດ'], ['ຈັດການ', 'act']], rows.map(b => { const p = by(db.patients, b.patient_id); return [`<b>${esc(b.code)}</b>`, `<span>${esc(p.name)}<small>${esc(kindOf(p))}</small></span>`, esc(b.owner_name), esc(place(b)), badge('info', nm(db.options, b.status_id)), `<small class="nw">${when(b.visit_at, true)}</small>`, iconBtn('view-bill', b.id, 'eye', 'ເບິ່ງລາຍລະອຽດ', 'info') + editDel('bill', b.id)]; }), 'ບໍ່ພົບບັດປິ່ນປົວ'), 'flush');
+    const f = filters;
+    return card(`<div class="cols4">${pick('bp', db.provinces, '-- ທຸກແຂວງ --')}${pick('bd', f.bp ? db.districts.filter(d => eq(f.bp, d.province_id)) : [], '-- ທຸກເມືອງ --')}${pick('bs', opts('status'), '-- ທຸກສະຖານະ --')}
+      <div class="combo"><input id="kind" value="${esc(f.bk)}" placeholder="ພິມປະເພດສັດ" aria-label="ປະເພດສັດ" role="combobox" aria-expanded="false" aria-controls="kinds" aria-autocomplete="list" autocomplete="off"><ul id="kinds" role="listbox" aria-label="ປະເພດສັດ" hidden></ul></div></div>`) + `<div id="bills">${billRows()}</div>`;
   },
   due: () => card(table([['ວັນນັດ'], ['ສັດ'], ['ເຈົ້າຂອງ / ເບີໂທ'], ['ນັດເພື່ອ'], ['', 'act']], dues().map(d => { const o = ownerOf(d.p); return [`<span><span class="nw">${esc(d.date)}</span> ${dueTag(d.date)}</span>`, `<span><b>${esc(d.p.name)}</b><small>${esc(kindOf(d.p))}</small></span>`, `<span>${esc(o.name)}<small>${o.phone ? `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>` : 'ບໍ່ມີເບີໂທ'}</small></span>`, esc(d.what), btn('open-patient', d.p.id, 'ເປີດປະຫວັດ', 'line')]; }), 'ບໍ່ມີນັດໝາຍ'), 'flush')
 };
@@ -312,10 +324,12 @@ function showOwner(form) {
   box.innerHTML = o ? `<p class="note ok">ເຈົ້າຂອງເກົ່າ ${esc(o.code)}. ${pets.length ? 'ຖ້າສັດໂຕນີ້ເຄີຍມາແລ້ວ ໃຫ້ກົດຊື່ມັນ: ' + pets.map(p => btn('edit-bill', '', esc(p.name), 'line', p.id)).join(' ') : ''} ${btn('new-owner', '', 'ບໍ່ແມ່ນຄົນນີ້', 'line')}</p>` : '';
 }
 function animalBlock(p) {
-  const fresh = !db.animals.length, n = p.birth_estimated ? months(p.birth_date) : null;
+  /* ບັດໃໝ່: ໃຊ້ປະເພດ ຫຼື ຊະນິດສັດທີ່ເລືອກໄວ້ໃນໜ້າກ່ອນ */
+  const want = p.id ? '' : filters.bk, kind = db.animals.find(a => a.name === want), type = kind ? null : opts('animaltype').find(t => t.name === want);
+  const fresh = !db.animals.length || (!!type && !db.animals.some(a => a.type_id === type.id)), n = p.birth_estimated ? months(p.birth_date) : null;
   const choice = (name, label, map, val) => `<label>${label}<select name="${name}">${optionsOf(Object.entries(map).map(([k, v]) => ({ id: k, name: v })), val, 'ບໍ່ຮູ້')}</select></label>`;
-  return block(2, 'ຂໍ້ມູນປະຈຳຕົວສັດ', `${field('name', 'ຊື່ສັດ', p.name, 'required maxlength="120" placeholder="ຊື່ ຫຼື ເລກໝາຍຫູ"')}<label>ຊະນິດສັດ<select name="animal_id" required>${optionsOf(db.animals, p.animal_id, '-- ເລືອກຊະນິດ --')}<option value="new"${fresh ? ' selected' : ''}>+ ເພີ່ມຊະນິດໃໝ່</option></select></label>${field('breed', 'ສາຍພັນ', p.breed, 'maxlength="120"')}
-    <div class="full grid newkind"${fresh ? '' : ' hidden'}><label>ຊື່ຊະນິດໃໝ່<input name="new_species" maxlength="120" placeholder="ເຊັ່ນ ໝາ, ແມວ, ງົວ"${fresh ? ' required' : ' disabled'}></label><label>ປະເພດສັດ<select name="type_id"${fresh ? ' required' : ' disabled'}>${optionsOf(opts('animaltype'), '', '-- ເລືອກປະເພດສັດ --')}</select></label></div>
+  return block(2, 'ຂໍ້ມູນປະຈຳຕົວສັດ', `${field('name', 'ຊື່ສັດ', p.name, 'required maxlength="120" placeholder="ຊື່ ຫຼື ເລກໝາຍຫູ"')}<label>ຊະນິດສັດ<select name="animal_id" required>${optionsOf(type && !fresh ? db.animals.filter(a => a.type_id === type.id) : db.animals, p.animal_id ?? kind?.id, '-- ເລືອກຊະນິດ --')}<option value="new"${fresh ? ' selected' : ''}>+ ເພີ່ມຊະນິດໃໝ່</option></select></label>${field('breed', 'ສາຍພັນ', p.breed, 'maxlength="120"')}
+    <div class="full grid newkind"${fresh ? '' : ' hidden'}><label>ຊື່ຊະນິດໃໝ່<input name="new_species" maxlength="120" placeholder="ເຊັ່ນ ໝາ, ແມວ, ງົວ"${fresh ? ' required' : ' disabled'}></label><label>ປະເພດສັດ<select name="type_id"${fresh ? ' required' : ' disabled'}>${optionsOf(opts('animaltype'), type?.id, '-- ເລືອກປະເພດສັດ --')}</select></label></div>
     ${choice('sex', 'ເພດ', SEX, p.sex)}${choice('neutered', 'ການຕອນ', NEUTER, p.neutered)}${field('color', 'ສີ', p.color, 'maxlength="120"')}${field('birth_date', 'ວັນເກີດ (ຖ້າຮູ້)', p.birth_estimated ? '' : p.birth_date, `type="date" max="${when(Date.now())}"`)}<div class="pair"><label>ຫຼື ອາຍຸ (ປີ)<input name="age_y" type="number" min="0" max="150" value="${n === null ? '' : Math.floor(n / 12)}"></label><label>ເດືອນ<input name="age_m" type="number" min="0" max="11" value="${n === null ? '' : n % 12}"></label></div>${field('microchip', 'ເລກ Microchip (ຖ້າມີ)', p.microchip, 'maxlength="40" autocomplete="off"')}`);
 }
 function readPatient(v, p) {
@@ -334,7 +348,7 @@ function visitBlocks(b, p, before, n, items = []) {
   const usual = opts('status').find(o => o.name === 'ຍັງຢູ່ໃນການຮັກສາ')?.id;
   return block(n, 'ປະຫວັດການປິ່ນປົວ: ອາການ', `${field('visit_at', 'ວັນທີ ແລະ ເວລາກວດ', when(b.visit_at || Date.now(), true).replace(' ', 'T'), 'type="datetime-local" required')}${field('duration', 'ເປັນມາແລ້ວດົນປານໃດ', b.duration, 'maxlength="200" placeholder="ເຊັ່ນ 3 ມື້"')}${field('vet_name', 'ສັດຕະວະແພດຜູ້ຮັບຜິດຊອບ', b.vet_name, 'required maxlength="200" list="people"')}${text('symptoms', 'ອາການທີ່ເຈົ້າຂອງແຈ້ງ', 2, 'required')}${healthFields(p)}${text('current_meds', 'ຢາທີ່ກຳລັງໃຊ້ຢູ່', 1)}`) +
     block(n + 1, 'ປະຫວັດການປິ່ນປົວ: ຜົນກວດ', `<div class="full grid g4">${num('weight', 'ນ້ຳໜັກ (kg)', 'min="0.001" max="100000" step="any"', before?.weight)}${num('temp', 'ອຸນຫະພູມ (°C)', 'min="0" max="60" step="any"', before?.temp)}${num('pulse', 'ຊີບພະຈອນ (ຄັ້ງ/ນາທີ)', 'min="0" max="2000"', before?.pulse)}${num('resp', 'ການຫາຍໃຈ (ຄັ້ງ/ນາທີ)', 'min="0" max="2000"', before?.resp)}</div>${text('exam', 'ຜົນກວດຮ່າງກາຍອື່ນໆ')}${text('lab', 'ຜົນກວດທາງຫ້ອງທົດລອງ')}`) +
-    block(n + 2, 'ປະຫວັດການປິ່ນປົວ: ວິນິດໄສ ແລະ ປິ່ນປົວ', `${text('diagnosis', 'ການວິນິດໄສພະຍາດ', 1)}${text('treatment', 'ວິທີປິ່ນປົວ')}${select('status_id', 'ສະຖານະການປິ່ນປົວ', optionsOf(opts('status'), b.status_id ?? usual, '-- ເລືອກສະຖານະ --'))}<label class="two">ຜົນການປິ່ນປົວ<input name="result" value="${esc(b.result)}" maxlength="2000"></label>`) +
+    block(n + 2, 'ປະຫວັດການປິ່ນປົວ: ວິນິດໄສ ແລະ ປິ່ນປົວ', `${text('diagnosis', 'ການວິນິດໄສພະຍາດ', 1)}${text('treatment', 'ວິທີປິ່ນປົວ')}${select('status_id', 'ສະຖານະການປິ່ນປົວ', optionsOf(opts('status'), b.status_id ?? (p.id ? usual : filters.bs || usual), '-- ເລືອກສະຖານະ --'))}<label class="two">ຜົນການປິ່ນປົວ<input name="result" value="${esc(b.result)}" maxlength="2000"></label>`) +
     block(n + 3, 'ລາຍການຢາທີ່ໃຊ້', `<div class="full"><p class="hint">ເລືອກຢາຈາກ Stock. ເມື່ອບັນທຶກ ລະບົບຈະຕັດຈຳນວນອອກຈາກ Stock ໃຫ້ເອງ.</p><div id="rows">${items.map(i => medRow(i)).join('')}</div>${btn('add-row', '', icon('plus') + 'ເພີ່ມລາຍການຢາ', 'line green')}</div>${field('prescriber', 'ຜູ້ສັ່ງຢາ', b.prescriber, 'maxlength="200" list="people" placeholder="ປະຫວ່າງ = ສັດຕະວະແພດຂ້າງເທິງ"')}${field('dispenser', 'ຜູ້ຈ່າຍຢາ', b.dispenser, 'maxlength="200" list="people"')}`) +
     block(n + 4, 'ນັດໝາຍ ແລະ ຕິດຕາມ', `${field('next_visit', 'ນັດກວດຄັ້ງຕໍ່ໄປ', b.next_visit, 'type="date"')}<div class="two quick" role="group" aria-label="ນັດດ່ວນ">${[3, 7, 14, 30].map(d => btn('in-days', d, `ອີກ ${d} ມື້`)).join('')}</div>${text('home_care', 'ຄຳແນະນຳການດູແລຢູ່ເຮືອນ')}${text('drug_response', 'ຜົນຕອບສະໜອງຕໍ່ຢາ', 1)}${text('side_effects', 'ອາການຂ້າງຄຽງ', 1)}`) + datalist('freqs', ['1 ຄັ້ງ/ມື້', '2 ຄັ້ງ/ມື້', '3 ຄັ້ງ/ມື້', 'ທຸກ 48 ຊມ', 'ຄັ້ງດຽວ']);
 }
@@ -503,6 +517,21 @@ document.addEventListener('click', async e => {
   else if (act === 'csv') csv(id);
   else if (verb === 'edit') EDIT[what](id, kind);
   else if (verb === 'del') openForm('ຢືນຢັນການລົບ', `<p>${DEL[what][0]}</p>`, () => DEL[what][1](id), { size: 'sm', tone: 'danger', ok: 'ລົບ' });
+});
+document.addEventListener('input', e => { if (e.target.id === 'kind') setKind(e.target.value, true); });
+document.addEventListener('focusin', e => { if (e.target.id === 'kind') showKinds(true); });
+document.addEventListener('focusout', e => { if (e.target.id === 'kind' && $('kinds')) showKinds(false); });
+document.addEventListener('mousedown', e => { if (e.target.closest('#kinds')) e.preventDefault(); else if (e.target.id === 'kind') showKinds(true); });
+document.addEventListener('click', e => { const li = e.target.closest('#kinds [role=option]'); if (li) setKind(li.textContent, false); });
+document.addEventListener('keydown', e => {
+  if (e.target.id !== 'kind' || e.isComposing) return;
+  const all = [...$('kinds').querySelectorAll('[role=option]')], at = all.findIndex(x => x.getAttribute('aria-selected') === 'true');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); if ($('kinds').hidden) return showKinds(true); if (!all.length) return;
+    const next = e.key === 'ArrowDown' ? (at + 1) % all.length : at < 1 ? all.length - 1 : at - 1;
+    all.forEach((x, i) => x.setAttribute('aria-selected', i === next)); all[next].scrollIntoView({ block: 'nearest' }); e.target.setAttribute('aria-activedescendant', 'kind' + next);
+  } else if (e.key === 'Enter' && !$('kinds').hidden && all.length) { e.preventDefault(); setKind((all[at] || all[0]).textContent, false); }
+  else if (e.key === 'Escape') { if ($('kinds').hidden) setKind('', false); else showKinds(false); }
 });
 function onFilter(e) {
   const k = e.target.dataset.f; if (!k) return;
