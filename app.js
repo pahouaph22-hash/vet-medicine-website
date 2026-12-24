@@ -9,8 +9,8 @@ const has = (cell, q) => String(cell).toLowerCase().includes(String(q || '').tri
 const when = (t, full) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Vientiane', dateStyle: 'short', ...(full && { timeStyle: 'short' }) }).format(new Date(t));
 const sb = window.supabase.createClient(window.APP_CONFIG.url, window.APP_CONFIG.key);
 
-let user = null, info = { name: 'ລະບົບຄຸ້ມຄອງຂໍ້ມູນຢາ ແລະ ການປິ່ນປົວສັດ', about: '', phone: '', email: '', address: '' };
-let db = null, posts = [], goods = [], tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null, cashWeek = [];
+let user = null, info = { name: 'ລະບົບຄຸ້ມຄອງຂໍ້ມູນຢາ ແລະ ການປິ່ນປົວສັດ', phone: '' };
+let db = null, tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null, cashWeek = [];
 
 function toast(msg, ms = 3500) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms); }
 function explain(e) {
@@ -85,33 +85,10 @@ async function uploadPhoto(file) {
 /* ລົບໄຟລ໌ທີ່ບໍ່ໃຊ້ແລ້ວ. ຖ້າລົບບໍ່ໄດ້ ບໍ່ກະທົບການບັນທຶກ. */
 const dropPhoto = path => path ? photos.remove([path]).catch(() => {}) : null;
 
-/* ========== ໜ້າສາທາລະນະ ========== */
-const SHELF = `<svg viewBox="0 0 600 400" role="img" aria-label="ຊັ້ນວາງຢາສັດ">
-<rect x="20" y="24" width="580" height="376" rx="10" fill="#1e293b"/><g fill="#475569"><rect x="20" y="178" width="580" height="12"/><rect x="20" y="352" width="580" height="12"/></g>
-<g><rect x="62" y="82" width="70" height="96" rx="8" fill="#dff3b9"/><rect x="76" y="62" width="42" height="22" rx="4" fill="#fff"/><rect x="62" y="112" width="70" height="36" fill="#fff"/><path d="M97 118v24M85 130h24" stroke="#0f172a" stroke-width="7"/>
-<rect x="154" y="104" width="50" height="74" rx="7" fill="#f3b54a"/><rect x="164" y="88" width="30" height="18" rx="3" fill="#fff"/><rect x="154" y="126" width="50" height="26" fill="#fff"/>
-<rect x="226" y="104" width="50" height="74" rx="7" fill="#f3b54a"/><rect x="236" y="88" width="30" height="18" rx="3" fill="#fff"/><rect x="226" y="126" width="50" height="26" fill="#fff"/>
-<rect x="308" y="96" width="120" height="82" rx="4" fill="#fff"/><rect x="308" y="96" width="120" height="22" fill="#e4634f"/><path d="M324 134h62M324 150h88M324 164h48" stroke="#9db3ab" stroke-width="6"/>
-<rect x="456" y="70" width="86" height="108" rx="10" fill="#7dd3fc"/><rect x="474" y="50" width="50" height="22" rx="4" fill="#fff"/><rect x="456" y="104" width="86" height="42" fill="#fff"/><path d="M470 118h58M470 132h38" stroke="#0f172a" stroke-width="6"/></g>
-<g><rect x="58" y="258" width="130" height="94" rx="4" fill="#dff3b9"/><rect x="58" y="258" width="130" height="24" fill="#8fc31f"/><path d="M74 302h70M74 320h96" stroke="#0f172a" stroke-width="6"/>
-<g fill="#fff"><ellipse cx="282" cy="318" rx="25" ry="21"/><ellipse cx="250" cy="286" rx="11" ry="15"/><ellipse cx="272" cy="272" rx="11" ry="16"/><ellipse cx="296" cy="273" rx="11" ry="16"/><ellipse cx="317" cy="289" rx="11" ry="15"/></g>
-<rect x="362" y="244" width="62" height="108" rx="8" fill="#e4634f"/><rect x="374" y="224" width="38" height="22" rx="4" fill="#fff"/><rect x="362" y="280" width="62" height="36" fill="#fff"/><path d="M393 285v26M380 298h26" stroke="#e4634f" stroke-width="7"/>
-<rect x="446" y="270" width="104" height="82" rx="4" fill="#fff"/><rect x="446" y="270" width="104" height="22" fill="#f3b54a"/><path d="M462 310h60M462 326h72" stroke="#9db3ab" stroke-width="6"/></g></svg>`;
-const goodsHtml = list => list.length ? `<div class="goods">${list.map(g => `<article>${g.photo ? `<img src="${esc(photoUrl(g.photo))}" alt="${esc(g.name)}" loading="lazy">` : ''}<h3>${esc(g.name)}</h3><small>${esc(g.category)} / ${esc(g.type)}</small><b>${money(g.price)} ກີບ</b><span>${g.in_stock ? tag('g', 'ມີສິນຄ້າ') : tag('r', 'ສິນຄ້າໝົດ')}</span><small>${esc(g.shop)}${g.phone ? ' · ໂທ ' + esc(g.phone) : ''}${g.address ? '<br>' + esc(g.address) : ''}</small></article>`).join('')}</div>` : '<p class="none">ຍັງບໍ່ມີສິນຄ້າທີ່ເປີດສະແດງ</p>';
-const postHtml = list => list.map(p => `<article class="post"><h3>${esc(p.title)} ${p.published ? '' : tag('a', 'ຮ່າງ')}</h3><time>${when(p.created_at)}</time><p class="body">${esc(p.body)}</p></article>`).join('');
-const live = k => posts.filter(p => p.kind === k && p.published);
+/* ========== ໜ້າຂອງເວັບ ========== */
 const PAGES = {
-  home: () => `<div class="hero"><div><h1>ຮູ້ວ່າຢາຍັງເຫຼືອເທົ່າໃດ ແລະ ໝົດອາຍຸເມື່ອໃດ</h1><p>ລະບົບຈັດການຢາ ແລະ ການປິ່ນປົວສັດ ສຳລັບຮ້ານຂາຍຢາສັດ ແລະ ຄລີນິກ.</p>${user ? '<a class="main" href="#manage">ເປີດລະບົບຈັດການ</a>' : '<a class="main" href="#register">ລົງທະບຽນຮ້ານ</a><a class="ghost" href="#login">ເຂົ້າລະບົບ</a>'}</div>${SHELF}</div>
-    <div class="page"><section><h2>ສິ່ງທີ່ເຮັດໄດ້</h2><div class="feat"><div><h3>ຕັດສະຕັອກອັດຕະໂນມັດ</h3><p>ບັນທຶກບິນປິ່ນປົວ, ຈຳນວນຢາຫຼຸດໃຫ້ເອງ. ແກ້ ຫຼື ລົບບິນ, ຢາຖືກຄືນ.</p></div><div><h3>ເຕືອນຢາໃກ້ໝົດອາຍຸ</h3><p>ເຫັນລ່ວງໜ້າ ${SOON} ມື້ ແລະ ຈ່າຍຢາທີ່ໝົດອາຍຸແລ້ວບໍ່ໄດ້.</p></div><div><h3>ຂໍ້ມູນແຍກແຕ່ລະຮ້ານ</h3><p>ແຕ່ລະບັນຊີເຫັນສະເພາະຢາ ແລະ ບິນຂອງຮ້ານຕົນ.</p></div></div></section>
-    ${goods.length ? `<section><h2>ສິນຄ້າຫຼ້າສຸດ</h2>${goodsHtml(goods.slice(0, 4))}</section>` : ''}${live('news').length ? `<section><h2>ຂ່າວສານຫຼ້າສຸດ</h2>${postHtml(live('news').slice(0, 2))}</section>` : ''}</div>`,
-  about: () => `<div class="page"><h1>ກ່ຽວກັບເຮົາ</h1>${info.about ? `<p class="body" style="max-width:760px">${esc(info.about)}</p>` : '<p class="none">ຍັງບໍ່ໄດ້ຕື່ມຂໍ້ມູນ</p>'}
-    ${info.phone || info.email || info.address ? `<section style="margin-top:36px"><h2>ຕິດຕໍ່</h2><p class="body">${[['ໂທ', info.phone], ['ອີເມວ', info.email], ['ທີ່ຢູ່', info.address]].filter(x => x[1]).map(x => x[0] + ': ' + esc(x[1])).join('\n')}</p></section>` : ''}</div>`,
-  products: () => { const q = filters.gq; return `<div class="page"><h1>ບໍລິການ ແລະ ສິນຄ້າ</h1>${live('service').length ? `<section><h2>ບໍລິການ</h2>${postHtml(live('service'))}</section>` : ''}
-    <section><h2>ສິນຄ້າ</h2><div class="tools">${search('gq', 'ຄົ້ນຫາຊື່ຢາ, ໝວດ ຫຼື ຮ້ານ')}</div>${goodsHtml(goods.filter(g => !q || has(g.name + ' ' + g.category + ' ' + g.shop, q)))}<p>ກ່ອນໃຊ້ຢາ ໃຫ້ອ່ານສະຫຼາກ ແລະ ປຶກສາສັດຕະວະແພດ.</p></section></div>`; },
-  news: () => `<div class="page"><h1>ຂ່າວສານ ແລະ ບົດຄວາມ</h1>${postHtml(live('news')) || '<p class="none">ຍັງບໍ່ມີຂ່າວສານ</p>'}</div>`,
   login: () => authPage(false), register: () => authPage(true),
-  account: () => `<div class="page" style="max-width:720px"><h1>ບັນຊີຮ້ານ</h1><form data-form="shop" class="stackform">${field('name', 'ຊື່ຮ້ານ', db.shop.name, 'required maxlength="120"')}${field('phone', 'ເບີໂທ', db.shop.phone, 'type="tel" maxlength="40"')}${field('address', 'ທີ່ຢູ່', db.shop.address, 'maxlength="300"')}
-    ${check('is_public', 'ເປີດໃຫ້ຄົນທົ່ວໄປເຫັນຊື່ຮ້ານ, ເບີໂທ, ທີ່ຢູ່ ແລະ ຢາທີ່ເລືອກສະແດງ', db.shop.is_public)}${err}<div><button class="main">ບັນທຶກ</button></div></form>
+  account: () => `<div class="page" style="max-width:720px"><h1>ບັນຊີຮ້ານ</h1><form data-form="shop" class="stackform">${field('name', 'ຊື່ຮ້ານ', db.shop.name, 'required maxlength="120"')}${field('phone', 'ເບີໂທ', db.shop.phone, 'type="tel" maxlength="40"')}${field('address', 'ທີ່ຢູ່', db.shop.address, 'maxlength="300"')}${err}<div><button class="main">ບັນທຶກ</button></div></form>
     <section style="margin-top:48px"><h2>ເຄື່ອງມືເພີ່ມເຕີມ</h2><div class="tools">${TOOLS.filter(t => t[0] !== 'site' || db.admin).map(t => `<button type="button" data-tab="${t[0]}">${icon(t[2])}${t[1]}</button>`).join('')}</div></section>
     <section style="margin-top:48px"><h2>ປ່ຽນລະຫັດຜ່ານ</h2><form data-form="password" class="stackform"><input type="hidden" autocomplete="username" value="${esc(user.email)}">${field('password', 'ລະຫັດຜ່ານໃໝ່', '', 'type="password" minlength="8" autocomplete="new-password" required')}${err}<div><button>ປ່ຽນລະຫັດຜ່ານ</button></div></form></section>
     <section style="margin-top:48px"><p>ເຂົ້າລະບົບດ້ວຍ ${esc(user.email)}</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</section></div>`,
@@ -126,7 +103,7 @@ function authPage(reg) {
 /* 6 ເມນູ ແລະ ຂໍ້ຄວາມຕ່າງໆ ຕາມບົດຮຽນ, ບວກເມນູ ລາຍຮັບ-ລາຍຈ່າຍ */
 const TABS = [['dash', 'Dashboard ສະຫຼຸບ', 'chart-line'], ['bill', 'ຈັດການຂໍ້ມູນການປິ່ນປົວ', 'notes-medical'], ['med', 'ຈັດການຂໍ້ມູນຢາ', 'pills'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ', 'wallet'], ['animal', 'ຈັດການຂໍ້ມູນສັດ', 'hippo'], ['dist', 'ຈັດການແຂວງ/ເມືອງ', 'map-location-dot'], ['option', 'ການຕັ້ງຄ່າ', 'gears']];
 /* ສ່ວນທີ່ເວັບນີ້ເພີ່ມເອງ, ເປີດຈາກໜ້າບັນຊີຮ້ານ */
-const TOOLS = [['data', 'ຖານຂໍ້ມູນ ແລະ ດາວໂຫຼດ CSV', 'database'], ['site', 'ເນື້ອຫາເວັບ', 'globe']];
+const TOOLS = [['data', 'ຖານຂໍ້ມູນ ແລະ ດາວໂຫຼດ CSV', 'database'], ['site', 'ຊື່ເວັບ ແລະ ເບີໂທ', 'globe']];
 const KINDS = [['category', 'ໝວດໝູ່ຢາ', 'ຊື່ໝວດໝູ່'], ['medtype', 'ປະເພດຢາ', 'ຊື່ປະເພດ'], ['animaltype', 'ປະເພດສັດ', 'ຊື່ປະເພດ'], ['status', 'ສະຖານະການປິ່ນປົວ', 'ຊື່ສະຖານະ']];
 const opts = k => db.options.filter(o => o.kind === k);
 const by = (list, id) => list.find(r => String(r.id) === String(id));
@@ -365,8 +342,7 @@ const VIEWS = {
   },
   data: () => top('ຖານຂໍ້ມູນ') + '<p>ດາວໂຫຼດແຕ່ລະຕາຕະລາງເປັນ CSV ເພື່ອສຳຮອງ ຫຼື ເປີດໃນ Excel.</p>' + card(table([['ຕາຕະລາງ'], ['ຈຳນວນແຖວ', 'n'], ['', 'act']], TABLES.map(t => [`<b>${t[1]}</b>`, db[t[0]].length, btn('csv', t[0], icon('download') + 'ດາວໂຫຼດ CSV', 'line')])), 'flush') +
     card('<h3>ປະຫວັດສະຕັອກຫຼ້າສຸດ</h3>' + table([['ເວລາ'], ['ຢາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ເຫດຜົນ']], db.movements.slice(0, 50).map(m => [when(m.created_at, true), `<b>${esc(nm(db.medicines, m.medicine_id))}</b>`, (m.qty > 0 ? '+' : '') + esc(m.qty), esc(m.reason)]))),
-  site: () => top('ເນື້ອຫາເວັບ') + `<form data-form="site" class="card grid">${field('name', 'ຊື່ເວັບໄຊ', info.name, 'required maxlength="120"', 'full')}${area('about', 'ກ່ຽວກັບເຮົາ', info.about, 'rows="6"')}${field('phone', 'ເບີໂທ', info.phone)}${field('email', 'ອີເມວ', info.email, 'type="email"')}${field('address', 'ທີ່ຢູ່', info.address, '', 'full')}<div class="full">${err}<button class="main">ບັນທຶກ</button></div></form>` +
-    [['service', 'ບໍລິການ'], ['news', 'ຂ່າວສານ ແລະ ບົດຄວາມ']].map(k => card(`${cardTop(k[1], 'edit-post', 'ເພີ່ມ', k[0])}${table([['ຫົວຂໍ້'], ['ສະຖານະ'], ['ວັນທີ'], ['', 'act']], posts.filter(p => p.kind === k[0]).map(p => [`<b>${esc(p.title)}</b>`, p.published ? tag('g', 'ເຜີຍແຜ່ແລ້ວ') : tag('a', 'ຮ່າງ'), when(p.created_at), editDel('post', p.id, k[0])]))}`)).join('')
+  site: () => top('ຊື່ເວັບ ແລະ ເບີໂທ') + `<form data-form="site" class="card grid">${field('name', 'ຊື່ເວັບໄຊ', info.name, 'required maxlength="120"', 'full')}${field('phone', 'ເບີໂທ (ສະແດງຢູ່ລຸ່ມສຸດຂອງເວັບ)', info.phone, 'type="tel"', 'full')}<div class="full">${err}<button class="main">ບັນທຶກ</button></div></form>`
 };
 
 /* ========== ຟອມ ========== */
@@ -504,16 +480,16 @@ const EDIT = {
   },
   med(id) {
     const m = by(db.medicines, id) || { active: true };
-    openForm('ຈັດການຂໍ້ມູນຢາ' + (id ? ' ' + m.code : ''), `${photoField(m)}<div class="grid">${field('name', 'ຊື່ສາມັນ (Generic name)', m.name, 'required maxlength="200" autocomplete="off"', 'full')}<div id="same" class="full" role="status" data-self="${esc(id)}"></div>${field('trade_name', 'ຊື່ການຄ້າ (Trade name)', m.trade_name, 'maxlength="200"')}${field('strength', 'ຄວາມແຮງ (ຖ້າຍັງບໍ່ມີໃນຊື່)', m.strength, 'maxlength="120" placeholder="ເຊັ່ນ 250 mg ຫຼື 50 mg/mL"')}${select('category_id', 'ໝວດໝູ່', optionsOf(opts('category'), m.category_id, '-- ເລືອກໝວດໝູ່ --'))}${select('type_id', 'ປະເພດ', optionsOf(opts('medtype'), m.type_id, '-- ເລືອກປະເພດ --'))}${field('price', 'ລາຄາ (ກີບ)', m.price, 'type="number" min="0" step="any" required')}${field('qty', 'ຈຳນວນໃນ Stock', m.qty, 'type="number" min="0" step="any" required')}${area('instruction', 'ຂໍ້ກຳກັບການໃຊ້', m.instruction, 'rows="2" maxlength="2000" placeholder="ຂຽນຕາມສະຫຼາກຢາ ພ້ອມແຫຼ່ງອ້າງອີງ. ບໍ່ມີແຫຼ່ງອ້າງອີງ ໃຫ້ປະຫວ່າງ."')}${field('lot_no', 'ເລກລັອດ (Lot)', m.lot_no, 'maxlength="80"', 'full')}${field('mfg_date', 'ວັນຜະລິດ', m.mfg_date, 'type="date"')}${field('exp_date', 'ວັນໝົດອາຍຸ', m.exp_date, 'type="date"')}${check('is_public', 'ສະແດງຊື່, ຮູບ ແລະ ລາຄາໃນໜ້າສິນຄ້າ (ຕ້ອງເປີດຮ້ານເປັນສາທາລະນະກ່ອນ)', m.is_public)}${check('active', 'ໃຊ້ງານຢູ່', m.active)}</div>`,
+    openForm('ຈັດການຂໍ້ມູນຢາ' + (id ? ' ' + m.code : ''), `${photoField(m)}<div class="grid">${field('name', 'ຊື່ສາມັນ (Generic name)', m.name, 'required maxlength="200" autocomplete="off"', 'full')}<div id="same" class="full" role="status" data-self="${esc(id)}"></div>${field('trade_name', 'ຊື່ການຄ້າ (Trade name)', m.trade_name, 'maxlength="200"')}${field('strength', 'ຄວາມແຮງ (ຖ້າຍັງບໍ່ມີໃນຊື່)', m.strength, 'maxlength="120" placeholder="ເຊັ່ນ 250 mg ຫຼື 50 mg/mL"')}${select('category_id', 'ໝວດໝູ່', optionsOf(opts('category'), m.category_id, '-- ເລືອກໝວດໝູ່ --'))}${select('type_id', 'ປະເພດ', optionsOf(opts('medtype'), m.type_id, '-- ເລືອກປະເພດ --'))}${field('price', 'ລາຄາ (ກີບ)', m.price, 'type="number" min="0" step="any" required')}${field('qty', 'ຈຳນວນໃນ Stock', m.qty, 'type="number" min="0" step="any" required')}${area('instruction', 'ຂໍ້ກຳກັບການໃຊ້', m.instruction, 'rows="2" maxlength="2000" placeholder="ຂຽນຕາມສະຫຼາກຢາ ພ້ອມແຫຼ່ງອ້າງອີງ. ບໍ່ມີແຫຼ່ງອ້າງອີງ ໃຫ້ປະຫວ່າງ."')}${field('lot_no', 'ເລກລັອດ (Lot)', m.lot_no, 'maxlength="80"', 'full')}${field('mfg_date', 'ວັນຜະລິດ', m.mfg_date, 'type="date"')}${field('exp_date', 'ວັນໝົດອາຍຸ', m.exp_date, 'type="date"')}${check('active', 'ໃຊ້ງານຢູ່', m.active)}</div>`,
       async fd => {
         const { file, ...row } = Object.fromEntries(fd), old = m.photo || '';
         if (sameName(row.name, id)) { showSame(row.name); throw new Error('ບັນທຶກບໍ່ໄດ້: ມີຢາຊື່ນີ້ຢູ່ແລ້ວ'); }
         const added = file.size ? await uploadPhoto(file) : '';
         if (added) row.photo = added;
-        try { await run(sb.rpc('save_medicine', { p: { ...row, id, prev_qty: m.qty ?? 0, is_public: fd.has('is_public'), active: fd.has('active') } })); }
+        try { await run(sb.rpc('save_medicine', { p: { ...row, id, prev_qty: m.qty ?? 0, is_public: m.is_public ?? false, active: fd.has('active') } })); }
         catch (x) { dropPhoto(added); throw x; }
         if (old !== row.photo) dropPhoto(old);
-        await Promise.all([loadShop(), loadPublic()]); draw();
+        await loadShop(); draw();
       }, { tone: 'success' });
     showShot($('dlg').querySelector('form'));
   },
@@ -536,13 +512,6 @@ const EDIT = {
   },
   option(id, kind) {
     openForm((id ? 'ແກ້ໄຂຂໍ້ມູນ ' : 'ເພີ່ມ') + KINDS.find(k => k[0] === kind)[1], field('name', 'ຊື່ຂໍ້ມູນ', by(db.options, id)?.name, 'required maxlength="120"'), fd => change(upsert('options', id, id ? { name: fd.get('name').trim() } : { kind, name: fd.get('name').trim() })), { size: 'sm' });
-  },
-  post(id, kind) {
-    const p = by(posts, id) || {};
-    openForm((id ? 'ແກ້ໄຂ' : 'ເພີ່ມ') + (kind === 'news' ? 'ຂ່າວສານ' : 'ບໍລິການ'), `<div class="grid">${field('title', 'ຫົວຂໍ້', p.title, 'required maxlength="200"', 'full')}${area('body', 'ເນື້ອໃນ', p.body, 'rows="9" maxlength="20000"')}${check('published', 'ເຜີຍແຜ່ໃຫ້ທຸກຄົນເຫັນ', p.published)}</div>`, async fd => {
-      const row = { title: fd.get('title').trim(), body: fd.get('body'), published: fd.has('published') };
-      await run(upsert('posts', id, id ? row : { kind, ...row })); await loadPublic(); draw();
-    }, { size: 'lg' });
   }
 };
 const DEL = {
@@ -557,8 +526,7 @@ const DEL = {
   prov: ['ທ່ານຕ້ອງການລົບແຂວງນີ້ແມ່ນບໍ່?', id => change(sb.from('provinces').delete().eq('id', id))],
   animal: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນສັດນີ້ແມ່ນບໍ່?', id => change(sb.from('animals').delete().eq('id', id))], dist: ['ທ່ານຕ້ອງການລົບເມືອງນີ້ແມ່ນບໍ່?', id => change(sb.from('districts').delete().eq('id', id))],
   cash: ['ທ່ານຕ້ອງການລົບລາຍການເງິນນີ້ແມ່ນບໍ່?', id => change(sb.from('cash_entries').delete().eq('id', id))],
-  option: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນນີ້ແມ່ນບໍ່?', id => change(sb.from('options').delete().eq('id', id))],
-  post: ['ທ່ານຕ້ອງການລົບເນື້ອໃນນີ້ແມ່ນບໍ່?', async id => { await run(sb.from('posts').delete().eq('id', id)); await loadPublic(); draw(); }]
+  option: ['ທ່ານຕ້ອງການລົບຂໍ້ມູນນີ້ແມ່ນບໍ່?', id => change(sb.from('options').delete().eq('id', id))]
 };
 function viewBill(id) {
   const b = by(db.bills, id), p = by(db.patients, b.patient_id);
@@ -636,7 +604,7 @@ function csv(key) {
 }
 
 /* ========== ເສັ້ນທາງ ແລະ ເຫດການ ========== */
-const page = () => { const p = location.hash.slice(1) || 'home'; if (!Object.hasOwn(PAGES, p)) return 'home'; if (['manage', 'account'].includes(p) && !db) return 'login'; if (['login', 'register'].includes(p) && db) return 'manage'; return p; };
+const page = () => { const p = location.hash.slice(1); if (!Object.hasOwn(PAGES, p)) return db ? 'manage' : 'login'; /* ລິ້ງເກົ່າ ເຊັ່ນ #news */ if (['manage', 'account'].includes(p) && !db) return 'login'; if (['login', 'register'].includes(p) && db) return 'manage'; return p; };
 function paintCharts(animate) {
   charts.forEach(c => c.destroy()); charts = [];
   if (page() !== 'manage' || !['dash', 'bill', 'cash'].includes(tab)) return;
@@ -663,16 +631,13 @@ function paintCharts(animate) {
 function draw(animate = true) {
   const now = page(), link = (p, t, cls = '') => `<a href="#${p}" class="${cls}"${p === now ? ' aria-current="page"' : ''}>${t}</a>`;
   document.title = info.name;
-  $('head').innerHTML = `<a class="name" href="#home">${icon('staff-snake')}<span><b>${esc(info.name)}</b><small>Veterinary & Pharmacy Management System</small></span></a><div>${link('home', 'ໜ້າຫຼັກ')}${link('about', 'ກ່ຽວກັບເຮົາ')}${link('products', 'ບໍລິການ ແລະ ສິນຄ້າ')}${link('news', 'ຂ່າວສານ')}${db ? link('manage', 'ລະບົບຈັດການ') + link('account', 'ບັນຊີຮ້ານ') : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
+  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)}</b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? link('manage', 'ລະບົບຈັດການ') + link('account', 'ບັນຊີຮ້ານ') : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
   $('view').innerHTML = PAGES[now]();
   $('foot').textContent = `${info.name} | Veterinary Management System${info.phone ? ' · ໂທ ' + info.phone : ''}`;
   paintCharts(animate);
 }
-async function loadPublic() {
-  const [i, p, g] = await Promise.all([run(sb.from('site_info').select('name,about,phone,email,address').single()), run(sb.from('posts').select('*').order('created_at', { ascending: false })), run(sb.rpc('public_products'))]);
-  info = i; posts = p; goods = g;
-}
-async function enter(session) { user = session?.user || null; db = null; if (user) await loadShop(); await loadPublic(); }
+async function loadInfo() { info = await run(sb.from('site_info').select('name,phone').single()); }
+async function enter(session) { user = session?.user || null; db = null; if (user) await loadShop(); await loadInfo(); }
 
 const FORMS = {
   async login(fd) { const r = await run(sb.auth.signInWithPassword({ email: fd.get('email').trim(), password: fd.get('password') })); await enter(r.session); location.hash = 'manage'; draw(); },
@@ -681,9 +646,9 @@ const FORMS = {
     if (r.session) { await enter(r.session); location.hash = 'manage'; draw(); toast('ລົງທະບຽນສຳເລັດ'); }
     else $('view').innerHTML = '<div class="page"><h1>ກວດອີເມວຂອງທ່ານ</h1><p>ກົດລິ້ງຢືນຢັນໃນອີເມວ ແລ້ວກັບມາເຂົ້າລະບົບ.</p></div>';
   },
-  async shop(fd) { await change(sb.from('shops').update({ name: fd.get('name').trim(), phone: fd.get('phone').trim(), address: fd.get('address').trim(), is_public: fd.has('is_public') }).eq('id', db.shop.id)); await loadPublic(); toast('ບັນທຶກສຳເລັດ'); },
+  async shop(fd) { await change(sb.from('shops').update({ name: fd.get('name').trim(), phone: fd.get('phone').trim(), address: fd.get('address').trim() }).eq('id', db.shop.id)); toast('ບັນທຶກສຳເລັດ'); },
   async password(fd, form) { await run(sb.auth.updateUser({ password: fd.get('password') })); form.reset(); toast('ປ່ຽນລະຫັດຜ່ານແລ້ວ'); },
-  async site(fd) { await run(sb.from('site_info').update(Object.fromEntries(fd)).eq('id', true)); await loadPublic(); draw(); toast('ບັນທຶກສຳເລັດ'); }
+  async site(fd) { await run(sb.from('site_info').update(Object.fromEntries(fd)).eq('id', true)); await loadInfo(); draw(); toast('ບັນທຶກສຳເລັດ'); }
 };
 document.addEventListener('submit', async e => {
   e.preventDefault();
@@ -708,7 +673,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.tab) { tab = b.dataset.tab; openId = ''; if (page() === 'manage') draw(); else location.hash = 'manage'; scrollTo(0, 0); return; }
   const { act, id, kind } = b.dataset; if (!act) return;
   const [verb, what] = act.split('-');
-  if (act === 'logout') { await sb.auth.signOut(); user = db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; location.hash = 'home'; draw(); }
+  if (act === 'logout') { await sb.auth.signOut(); user = db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; location.hash = 'login'; draw(); }
   else if (act === 'close') $('dlg').close();
   else if (act === 'sec') { sec = id; draw(); }
   else if (act === 'open-patient') { openId = id; draw(); scrollTo(0, 0); }
@@ -790,7 +755,7 @@ async function freshen() {
   const v = t => t?.match(/app\.js\?v=(\d+)/)?.[1], mine = v(document.querySelector('script[src^="app.js"]')?.getAttribute('src'));
   try {
     const r = await fetch(location.pathname, { cache: 'reload' }), latest = r.ok && v(await r.text());
-    if (!mine || !latest || +latest <= +mine || $('dlg').open || ['login', 'register', 'account'].includes(page()) || sessionStorage.fresh === latest) return;
+    if (!mine || !latest || +latest <= +mine || $('dlg').open || [...document.querySelectorAll('#view form :is(input, textarea)')].some(x => x.value !== x.defaultValue) || sessionStorage.fresh === latest) return;
     sessionStorage.fresh = latest; location.reload();
   } catch { /* ບໍ່ມີອິນເຕີເນັດ: ໃຊ້ໜ້າເດີມຕໍ່ໄປ */ }
 }
