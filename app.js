@@ -42,7 +42,7 @@ const icon = n => `<svg class="ic" viewBox="${window.ICONS[n][0]}" aria-hidden="
 const iconBtn = (act, id, ic, label, cls, kind = '') => `<button type="button" data-act="${act}" data-id="${esc(id)}" data-kind="${kind}" class="act ${cls}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
 const editDel = (what, id, kind) => iconBtn('edit-' + what, id, kind ? 'pen' : 'pen-to-square', 'ແກ້ໄຂ', 'warning', kind) + iconBtn('del-' + what, id, 'trash', 'ລົບ', 'danger', kind);
 const top = (title, act, text, tone = 'primary') => `<div class="top"><h2>${esc(title)}</h2>${act ? btn(act, '', icon('plus') + text, 'main ' + tone) : ''}</div>`;
-const cardTop = (title, act, text, kind) => `<div class="top"><h3>${esc(title)}</h3>${btn(act, '', icon('plus') + text, 'line', kind)}</div>`;
+const cardTop = (title, act, text, kind) => `<div class="top"><h3 class="blue">${esc(title)}</h3>${btn(act, '', icon('plus') + text, 'line', kind)}</div>`;
 const card = (html, cls = '') => `<div class="card ${cls}">${html}</div>`;
 const badge = (tone, text) => `<span class="badge ${tone}">${esc(text)}</span>`;
 const optionsOf = (list, val, first) => `<option value="">${esc(first)}</option>` + list.map(r => `<option value="${esc(r.id)}"${String(r.id) === String(val ?? '') ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
@@ -88,9 +88,10 @@ const PAGES = {
   login: () => authPage(false), register: () => authPage(true),
   account: () => `<div class="page" style="max-width:720px"><h1>ບັນຊີຮ້ານ</h1><form data-form="shop" class="stackform">${field('name', 'ຊື່ຮ້ານ', db.shop.name, 'required maxlength="120"')}${field('phone', 'ເບີໂທ', db.shop.phone, 'type="tel" maxlength="40"')}${field('address', 'ທີ່ຢູ່', db.shop.address, 'maxlength="300"')}
     ${check('is_public', 'ເປີດໃຫ້ຄົນທົ່ວໄປເຫັນຊື່ຮ້ານ, ເບີໂທ, ທີ່ຢູ່ ແລະ ຢາທີ່ເລືອກສະແດງ', db.shop.is_public)}${err}<div><button class="main">ບັນທຶກ</button></div></form>
+    <section style="margin-top:48px"><h2>ເຄື່ອງມືເພີ່ມເຕີມ</h2><div class="tools">${TOOLS.filter(t => t[0] !== 'site' || db.admin).map(t => `<button type="button" data-tab="${t[0]}">${icon(t[2])}${t[1]}</button>`).join('')}</div></section>
     <section style="margin-top:48px"><h2>ປ່ຽນລະຫັດຜ່ານ</h2><form data-form="password" class="stackform"><input type="hidden" autocomplete="username" value="${esc(user.email)}">${field('password', 'ລະຫັດຜ່ານໃໝ່', '', 'type="password" minlength="8" autocomplete="new-password" required')}${err}<div><button>ປ່ຽນລະຫັດຜ່ານ</button></div></form></section>
     <section style="margin-top:48px"><p>ເຂົ້າລະບົບດ້ວຍ ${esc(user.email)}</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</section></div>`,
-  manage: () => `<div id="app"><aside id="side"><nav id="nav" aria-label="ລະບົບຈັດການ">${TABS.filter(t => t[0] !== 'site' || db.admin).map(t => `<button type="button" data-tab="${t[0]}"${t[3] ? ' class="extra"' : ''}${t[0] === tab ? ' aria-current="page"' : ''}>${icon(t[2])}${t[1]}</button>`).join('')}</nav></aside><main class="work">${VIEWS[tab]()}</main></div>`
+  manage: () => `<div id="app"><aside id="side"><nav id="nav" aria-label="ລະບົບຈັດການ">${TABS.map(t => `<button type="button" data-tab="${t[0]}"${t[0] === tab ? ' aria-current="page"' : ''}>${icon(t[2])}${t[1]}</button>`).join('')}</nav></aside><main class="work">${VIEWS[tab]()}</main></div>`
 };
 function authPage(reg) {
   return `<div class="page"><div class="auth"><div class="seg"><a href="#login"${reg ? '' : ' aria-current="page"'}>ເຂົ້າລະບົບ</a><a href="#register"${reg ? ' aria-current="page"' : ''}>ລົງທະບຽນ</a></div><form data-form="${reg ? 'register' : 'login'}">${reg ? field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}
@@ -98,8 +99,10 @@ function authPage(reg) {
 }
 
 /* ========== ລະບົບຈັດການ (DBMS) ========== */
-/* 6 ເມນູທຳອິດ ແລະ ຂໍ້ຄວາມຕ່າງໆ ຕາມບົດຮຽນ; ເມນູ extra ແມ່ນສ່ວນທີ່ເວັບນີ້ເພີ່ມເອງ */
-const TABS = [['dash', 'Dashboard ສະຫຼຸບ', 'chart-line'], ['bill', 'ຈັດການຂໍ້ມູນການປິ່ນປົວ', 'notes-medical'], ['med', 'ຈັດການຂໍ້ມູນຢາ', 'pills'], ['animal', 'ຈັດການຂໍ້ມູນສັດ', 'hippo'], ['dist', 'ຈັດການແຂວງ/ເມືອງ', 'map-location-dot'], ['option', 'ການຕັ້ງຄ່າ', 'gears'], ['data', 'ຖານຂໍ້ມູນ', 'database', 1], ['site', 'ເນື້ອຫາເວັບ', 'globe', 1]];
+/* 6 ເມນູ ແລະ ຂໍ້ຄວາມຕ່າງໆ ຕາມບົດຮຽນ */
+const TABS = [['dash', 'Dashboard ສະຫຼຸບ', 'chart-line'], ['bill', 'ຈັດການຂໍ້ມູນການປິ່ນປົວ', 'notes-medical'], ['med', 'ຈັດການຂໍ້ມູນຢາ', 'pills'], ['animal', 'ຈັດການຂໍ້ມູນສັດ', 'hippo'], ['dist', 'ຈັດການແຂວງ/ເມືອງ', 'map-location-dot'], ['option', 'ການຕັ້ງຄ່າ', 'gears']];
+/* ສ່ວນທີ່ເວັບນີ້ເພີ່ມເອງ, ເປີດຈາກໜ້າບັນຊີຮ້ານ */
+const TOOLS = [['data', 'ຖານຂໍ້ມູນ ແລະ ດາວໂຫຼດ CSV', 'database'], ['site', 'ເນື້ອຫາເວັບ', 'globe']];
 const KINDS = [['category', 'ໝວດໝູ່ຢາ', 'ຊື່ໝວດໝູ່'], ['medtype', 'ປະເພດຢາ', 'ຊື່ປະເພດ'], ['animaltype', 'ປະເພດສັດ', 'ຊື່ປະເພດ'], ['status', 'ສະຖານະການປິ່ນປົວ', 'ຊື່ສະຖານະ']];
 const opts = k => db.options.filter(o => o.kind === k);
 const by = (list, id) => list.find(r => String(r.id) === String(id));
@@ -163,7 +166,7 @@ const VIEWS = {
   },
   option() {
     const box = k => { const q = filters['s_' + k[0]]; return card(cardTop(k[1], 'edit-option', 'ເພີ່ມ', k[0]) + search('s_' + k[0], 'ຄົ້ນຫາ...') + table([['ID'], [k[2]], ['ຈັດການ', 'act']], opts(k[0]).filter(o => !q || has(o.name, q)).map(o => [`<b>${esc(o.code)}</b>`, esc(o.name), editDel('option', o.id, k[0])]), 'ບໍ່ພົບຂໍ້ມູນ')); };
-    return top('ຈັດການໝວດໝູ່ຢາ, ປະເພດຢາ, ປະເພດສັດ, ສະຖານະຢາໃນ Stock ແລະ ສະຖານະການປິ່ນປົວສັດ') + `<div class="cols3">${KINDS.slice(0, 3).map(box).join('')}</div><div class="cols2">${box(KINDS[3])}${card(`<div class="top"><h3>ສະຖານະ Stock ຢາ</h3><span class="lock">${icon('lock')}ລະບົບຕັ້ງໃຫ້ເອງ</span></div>` +
+    return top('ຈັດການໝວດໝູ່ຢາ, ປະເພດຢາ, ປະເພດສັດ, ສະຖານະຢາໃນ Stock ແລະ ສະຖານະການປິ່ນປົວສັດ') + `<div class="cols3">${KINDS.slice(0, 3).map(box).join('')}</div><div class="cols2">${box(KINDS[3])}${card(`<div class="top"><h3 class="blue">ສະຖານະ Stock ຢາ</h3><span class="lock">${icon('lock')}ລະບົບຕັ້ງໃຫ້ເອງ</span></div>` +
       table([['ID'], ['ຊື່ສະຖານະ'], ['ເງື່ອນໄຂ']], [['SS-001', 'g', `ຈຳນວນ ${LOW} ຂຶ້ນໄປ`], ['SS-002', 'a', `ຈຳນວນຕ່ຳກວ່າ ${LOW}`], ['SS-003', 'r', 'ຈຳນວນ 0']].map(r => [`<b>${r[0]}</b>`, badge(TONE[r[1]], LEVEL[r[1]]), r[2]])))}</div>`;
   },
   data: () => top('ຖານຂໍ້ມູນ') + '<p>ດາວໂຫຼດແຕ່ລະຕາຕະລາງເປັນ CSV ເພື່ອສຳຮອງ ຫຼື ເປີດໃນ Excel.</p>' + card(table([['ຕາຕະລາງ'], ['ຈຳນວນແຖວ', 'n'], ['', 'act']], TABLES.map(t => [`<b>${t[1]}</b>`, db[t[0]].length, btn('csv', t[0], icon('download') + 'ດາວໂຫຼດ CSV', 'line')])), 'flush') +
@@ -295,7 +298,7 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tab) { tab = b.dataset.tab; draw(); scrollTo(0, 0); return; }
+  if (b.dataset.tab) { tab = b.dataset.tab; if (page() === 'manage') draw(); else location.hash = 'manage'; scrollTo(0, 0); return; }
   const { act, id, kind } = b.dataset; if (!act) return;
   const [verb, what] = act.split('-');
   if (act === 'logout') { await sb.auth.signOut(); user = db = null; tab = 'dash'; filters = {}; location.hash = 'home'; draw(); }
