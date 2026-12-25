@@ -44,6 +44,8 @@ const change = async query => { await run(query); await loadShop(); draw(); };
 /* ========== ເຈົ້າຂອງ ແລະ ພະນັກງານ ========== */
 /* ສິດແທ້ບັງຄັບຢູ່ໃນຖານຂໍ້ມູນ (010_staff_accounts.sql). ບ່ອນນີ້ພຽງແຕ່ເຊື່ອງປຸ່ມທີ່ໃຊ້ບໍ່ໄດ້. */
 const PERMS = [['stock', 'ເພີ່ມຢາ ແລະ ປັບ Stock'], ['med', 'ແກ້ຂໍ້ມູນຢາ (ຊື່, ລາຄາ, ຮູບ)'], ['bill', 'ການປິ່ນປົວ, ຈ່າຍຢາ ແລະ ໃບບິນ'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ'], ['setup', 'ສັດ, ແຂວງ/ເມືອງ ແລະ ການຕັ້ງຄ່າ'], ['del', 'ລົບຂໍ້ມູນ']];
+/* ຮ້ານຕົວຢ່າງ: ເປີດເວັບແລ້ວເຫັນລະບົບທັນທີ ໂດຍບໍ່ຕ້ອງ login. ເປີດ-ປິດໃນ config.js */
+const DEMO = window.APP_CONFIG.demo || { on: false }, isDemo = () => !!user && user.email === DEMO.email;
 const isOwner = () => db.me.role === 'owner', may = k => db.me.can[k];
 const NEED = { med: 'med', bill: 'bill', patient: 'bill', prevention: 'bill', cash: 'cash', animal: 'setup', prov: 'setup', dist: 'setup', option: 'setup' };
 function allowed(act, id) {
@@ -142,13 +144,13 @@ function authPage(kind) {
     <main class="auth"><nav class="seg" aria-label="ເລືອກວິທີເຂົ້າໃຊ້">${Object.entries(AUTH).map(([k, v]) => `<a href="#${k}"${k === kind ? ' aria-current="page"' : ''}>${v[0]}</a>`).join('')}</nav>
     <h1>${title}</h1><p class="hint">${hint}</p><form data-form="${kind}">${kind === 'register' ? field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}${kind === 'join' ? field('code', 'ລະຫັດເຊີນຈາກເຈົ້າຂອງຮ້ານ', code, 'required maxlength="12" autocomplete="off" autocapitalize="characters" class="codebox"') : ''}
     ${field('email', 'ອີເມວ', '', 'type="email" required autocomplete="email"')}${passField(kind !== 'login')}${err}<button class="main">${go}</button></form>
-    ${kind === 'login' ? '<details><summary>ລືມລະຫັດຜ່ານ?</summary><p><b>ພະນັກງານ:</b> ຂໍລະຫັດເຊີນໃໝ່ຈາກເຈົ້າຂອງຮ້ານ ແລ້ວກົດ "ພະນັກງານໃໝ່" ເພື່ອລົງທະບຽນດ້ວຍອີເມວອື່ນ.<br><b>ເຈົ້າຂອງຮ້ານ:</b> ຕິດຕໍ່ຜູ້ດູແລເວັບ.</p></details>' : ''}${info.phone ? `<p class="hint">ຕິດຕໍ່: ${esc(info.phone)}</p>` : ''}</main></div>`;
+    ${kind === 'login' ? '<details><summary>ລືມລະຫັດຜ່ານ?</summary><p><b>ພະນັກງານ:</b> ຂໍລະຫັດເຊີນໃໝ່ຈາກເຈົ້າຂອງຮ້ານ ແລ້ວກົດ "ພະນັກງານໃໝ່" ເພື່ອລົງທະບຽນດ້ວຍອີເມວອື່ນ.<br><b>ເຈົ້າຂອງຮ້ານ:</b> ຕິດຕໍ່ຜູ້ດູແລເວັບ.</p></details>' : ''}${DEMO.on ? '<p class="hint"><a href="#manage">ກັບໄປຮ້ານຕົວຢ່າງ (ບໍ່ຕ້ອງ login)</a></p>' : ''}${info.phone ? `<p class="hint">ຕິດຕໍ່: ${esc(info.phone)}</p>` : ''}</main></div>`;
 }
 
 /* ========== ລະບົບຈັດການ (DBMS) ========== */
 /* 6 ເມນູ ແລະ ຂໍ້ຄວາມຕ່າງໆ ຕາມບົດຮຽນ, ບວກເມນູ ລາຍຮັບ-ລາຍຈ່າຍ */
 const TABS = [['dash', 'Dashboard ສະຫຼຸບ', 'chart-line'], ['bill', 'ຈັດການຂໍ້ມູນການປິ່ນປົວ', 'notes-medical'], ['med', 'ຈັດການຂໍ້ມູນຢາ', 'pills'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ', 'wallet'], ['animal', 'ຈັດການຂໍ້ມູນສັດ', 'hippo'], ['dist', 'ຈັດການແຂວງ/ເມືອງ', 'map-location-dot'], ['option', 'ການຕັ້ງຄ່າ', 'gears'], ['log', 'ປະຫວັດການແກ້ໄຂ', 'clock-rotate-left']];
-const TAB_NEED = { bill: 'bill', cash: 'cash', animal: 'setup', dist: 'setup', option: 'setup' }, myTabs = () => TABS.filter(t => !TAB_NEED[t[0]] || may(TAB_NEED[t[0]]));
+const TAB_NEED = { bill: 'bill', cash: 'cash', animal: 'setup', dist: 'setup', option: 'setup' }, myTabs = () => [...TABS.filter(t => !TAB_NEED[t[0]] || may(TAB_NEED[t[0]])), ...(isDemo() ? [TOOLS[0]] : [])]; // ບໍ່ມີໜ້າບັນຊີຮ້ານໃນຮ້ານຕົວຢ່າງ, ຈຶ່ງເອົາ CSV ມາໄວ້ໃນເມນູ
 /* ສ່ວນທີ່ເວັບນີ້ເພີ່ມເອງ, ເປີດຈາກໜ້າບັນຊີຮ້ານ */
 const TOOLS = [['data', 'ຖານຂໍ້ມູນ ແລະ ດາວໂຫຼດ CSV', 'database'], ['site', 'ຊື່ເວັບ ແລະ ເບີໂທ', 'globe']];
 const KINDS = [['category', 'ໝວດໝູ່ຢາ', 'ຊື່ໝວດໝູ່'], ['medtype', 'ປະເພດຢາ', 'ຊື່ປະເພດ'], ['animaltype', 'ປະເພດສັດ', 'ຊື່ປະເພດ'], ['status', 'ສະຖານະການປິ່ນປົວ', 'ຊື່ສະຖານະ']];
@@ -716,7 +718,7 @@ function csv(key) {
 }
 
 /* ========== ເສັ້ນທາງ ແລະ ເຫດການ ========== */
-const page = () => { const p = location.hash.slice(1).split('=')[0]; if (db && !db.shop) return 'blocked'; if (!Object.hasOwn(PAGES, p)) return db ? 'manage' : 'login'; /* ລິ້ງເກົ່າ ເຊັ່ນ #news */ if (['manage', 'account', 'blocked'].includes(p) && !db) return 'login'; if (['login', 'register', 'join', 'blocked'].includes(p) && db) return 'manage'; return p; };
+const page = () => { const p = location.hash.slice(1).split('=')[0]; if (db && !db.shop) return 'blocked'; if (!Object.hasOwn(PAGES, p)) return db ? 'manage' : 'login'; /* ລິ້ງເກົ່າ ເຊັ່ນ #news */ if (['manage', 'account', 'blocked'].includes(p) && !db) return 'login'; if (isDemo()) return ['login', 'register', 'join'].includes(p) ? p : 'manage'; if (['login', 'register', 'join', 'blocked'].includes(p) && db) return 'manage'; return p; };
 function paintCharts(animate) {
   charts.forEach(c => c.destroy()); charts = [];
   if (page() !== 'manage' || !['dash', 'bill', 'cash'].includes(tab)) return;
@@ -744,13 +746,20 @@ function draw(animate = true) {
   if (db?.shop && TAB_NEED[tab] && !may(TAB_NEED[tab])) tab = 'dash';
   const now = page(), link = (p, t, cls = '') => `<a href="#${p}" class="${cls}"${p === now ? ' aria-current="page"' : ''}>${t}</a>`;
   document.title = info.name;
-  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)} <em>ຫຼ້າມົວ ຕົ່ງເຊັ່ງ</em></b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? db.shop ? link('manage', 'ລະບົບຈັດການ') + link('account', isOwner() ? 'ບັນຊີຮ້ານ' : 'ບັນຊີຂອງຂ້ອຍ') : '' : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${db?.shop ? `<span class="ready me">${icon('user')}${esc(db.me.name)}</span>` : ''}${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
+  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)} <em>ຫຼ້າມົວ ຕົ່ງເຊັ່ງ</em></b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? db.shop ? isDemo() ? '' : link('manage', 'ລະບົບຈັດການ') + link('account', isOwner() ? 'ບັນຊີຮ້ານ' : 'ບັນຊີຂອງຂ້ອຍ') : '' : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${db?.shop ? `<span class="ready me">${icon('user')}${esc(isDemo() ? db.shop.name : db.me.name)}</span>` : ''}${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
   $('view').innerHTML = PAGES[now](); gate($('view'));
   $('foot').textContent = `${info.name} | Veterinary Management System${info.phone ? ' · ໂທ ' + info.phone : ''}`;
+  if (isDemo()) $('foot').insertAdjacentHTML('beforeend', '<br>ຮ້ານຕົວຢ່າງ: ທຸກຄົນທີ່ມີລິ້ງເຫັນ ແລະ ແກ້ໄດ້, ຢ່າໃສ່ຂໍ້ມູນລູກຄ້າແທ້. <a href="#login">ເຂົ້າຮ້ານຂອງຂ້ອຍ</a>');
   paintCharts(animate);
 }
 async function loadInfo() { info = await run(sb.from('site_info').select('name,phone').single()); }
-async function enter(session) { user = session?.user || null; db = null; if (user) await loadShop(); await loadInfo(); }
+async function enter(session) { user = session?.user || null; db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; if (user) await loadShop(); await loadInfo(); }
+const demoLogin = async () => (await run(sb.auth.signInWithPassword({ email: DEMO.email, password: DEMO.password }))).session;
+async function start(session) {
+  if (!DEMO.on && session?.user.email === DEMO.email) { await sb.auth.signOut({ scope: 'local' }); session = null; } // ປິດຮ້ານຕົວຢ່າງແລ້ວ
+  if (!session && DEMO.on && !['login', 'register', 'join'].includes(location.hash.slice(1).split('=')[0])) session = await demoLogin();
+  await enter(session);
+}
 
 const FORMS = {
   async login(fd) { const r = await run(sb.auth.signInWithPassword({ email: fd.get('email').trim(), password: fd.get('password') })); await enter(r.session); location.hash = 'manage'; draw(); },
@@ -882,8 +891,12 @@ document.addEventListener('change', async e => {
 });
 /* ຟອມຍາວ: ກົດ Esc ບໍ່ໃຫ້ປິດ ເພື່ອບໍ່ໃຫ້ຂໍ້ມູນທີ່ພິມແລ້ວເສຍ */
 $('dlg').addEventListener('cancel', e => { if (e.target === $('dlg') && $('dlg').className === 'xl' && onSave) { e.preventDefault(); toast('ກົດ "ຍົກເລີກ" ຖ້າຕ້ອງການປິດໂດຍບໍ່ບັນທຶກ'); } });
-addEventListener('hashchange', () => { if ($('dlg').open) $('dlg').close(); draw(); scrollTo(0, 0); });
-sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && db) { user = db = null; draw(); } });
+addEventListener('hashchange', async () => {
+  if ($('dlg').open) $('dlg').close();
+  if (!db && page() === 'login' && location.hash !== '#login' && DEMO.on) await start(null).catch(x => toast(x.message)); // ອອກຈາກໜ້າ login ກັບໄປຮ້ານຕົວຢ່າງ
+  draw(); scrollTo(0, 0);
+});
+sb.auth.onAuthStateChange(ev => { if (ev !== 'SIGNED_OUT' || !db) return; const demo = isDemo(); user = db = null; if (demo && DEMO.on) setTimeout(() => start(null).catch(x => toast(x.message)).finally(() => draw())); else draw(); });
 /* GitHub Pages ໃຫ້ browser ຈື່ index.html ໄວ້ 10 ນາທີ ແລະ ໜ້າທີ່ເປີດຄ້າງບໍ່ໂຫຼດເອງ: ຖ້າມີສະບັບໃໝ່ ໃຫ້ໂຫຼດຄືນເທື່ອດຽວ */
 async function freshen() {
   const v = t => t?.match(/app\.js\?v=(\d+)/)?.[1], mine = v(document.querySelector('script[src^="app.js"]')?.getAttribute('src'));
@@ -894,5 +907,5 @@ async function freshen() {
   } catch { /* ບໍ່ມີອິນເຕີເນັດ: ໃຊ້ໜ້າເດີມຕໍ່ໄປ */ }
 }
 freshen(); document.addEventListener('visibilitychange', () => { if (!document.hidden) freshen(); });
-sb.auth.getSession().then(r => enter(r.data.session)).catch(x => toast(x.message)).finally(() => draw());
+sb.auth.getSession().then(r => start(r.data.session)).catch(x => toast(x.message)).finally(() => draw());
 }
