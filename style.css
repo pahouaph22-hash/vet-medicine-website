@@ -40,7 +40,7 @@ h1,h2,h3{line-height:1.4;margin:0}
 #head .name .ic{font-size:32px;color:#0dcaf0}
 #head .name b{display:block;font-size:19px;line-height:1.4}
 #head .name small{display:block;font-size:14px;line-height:1.4;color:#ffffffa6}
-#head .name em{display:block;margin-top:3px;font-style:normal;font-weight:600;font-size:15px;line-height:1.5;color:#c7c8ff}
+#head .name em{display:inline-block;font-style:normal;color:#c7c8ff}
 #head div{display:flex;flex-wrap:wrap;gap:2px}
 #head div a{padding:7px 10px;border-radius:6px;text-decoration:none;color:#cbd5e1;font-size:15px}
 #head div a:hover{background:#ffffff14;color:#fff}
