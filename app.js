@@ -45,7 +45,7 @@ const change = async query => { await run(query); await loadShop(); draw(); };
 /* ສິດແທ້ບັງຄັບຢູ່ໃນຖານຂໍ້ມູນ (010_staff_accounts.sql). ບ່ອນນີ້ພຽງແຕ່ເຊື່ອງປຸ່ມທີ່ໃຊ້ບໍ່ໄດ້. */
 const PERMS = [['stock', 'ເພີ່ມຢາ ແລະ ປັບ Stock'], ['med', 'ແກ້ຂໍ້ມູນຢາ (ຊື່, ລາຄາ, ຮູບ)'], ['bill', 'ການປິ່ນປົວ, ຈ່າຍຢາ ແລະ ໃບບິນ'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ'], ['setup', 'ສັດ, ແຂວງ/ເມືອງ ແລະ ການຕັ້ງຄ່າ'], ['del', 'ລົບຂໍ້ມູນ']];
 /* ຮ້ານຕົວຢ່າງ: ເປີດເວັບແລ້ວເຫັນລະບົບທັນທີ ໂດຍບໍ່ຕ້ອງ login. ເປີດ-ປິດໃນ config.js */
-const DEMO = window.APP_CONFIG.demo || { on: false }, isDemo = () => !!user && user.email === DEMO.email;
+const DEMO = window.APP_CONFIG.demo || { on: false }, isDemo = () => DEMO.on && !!user && user.email === DEMO.email;
 const isOwner = () => db.me.role === 'owner', may = k => db.me.can[k];
 const NEED = { med: 'med', bill: 'bill', patient: 'bill', prevention: 'bill', cash: 'cash', animal: 'setup', prov: 'setup', dist: 'setup', option: 'setup' };
 function allowed(act, id) {
@@ -754,15 +754,15 @@ function draw(animate = true) {
 }
 async function loadInfo() { info = await run(sb.from('site_info').select('name,phone').single()); }
 async function enter(session) { user = session?.user || null; db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; if (user) await loadShop(); await loadInfo(); }
-const demoLogin = async () => (await run(sb.auth.signInWithPassword({ email: DEMO.email, password: DEMO.password }))).session;
+const demoLogin = async () => { delete localStorage.typedLogin; return (await run(sb.auth.signInWithPassword({ email: DEMO.email, password: DEMO.password }))).session; };
 async function start(session) {
-  if (!DEMO.on && session?.user.email === DEMO.email) { await sb.auth.signOut({ scope: 'local' }); session = null; } // ປິດຮ້ານຕົວຢ່າງແລ້ວ
+  if (!DEMO.on && session?.user.email === DEMO.email && !localStorage.typedLogin) { await sb.auth.signOut({ scope: 'local' }); session = null; } // ປິດຮ້ານຕົວຢ່າງແລ້ວ: ຜູ້ທີ່ເຂົ້າອັດຕະໂນມັດ ກັບໄປໜ້າ login
   if (!session && DEMO.on && !['login', 'register', 'join'].includes(location.hash.slice(1).split('=')[0])) session = await demoLogin();
   await enter(session);
 }
 
 const FORMS = {
-  async login(fd) { const r = await run(sb.auth.signInWithPassword({ email: fd.get('email').trim(), password: fd.get('password') })); await enter(r.session); location.hash = 'manage'; draw(); },
+  async login(fd) { const r = await run(sb.auth.signInWithPassword({ email: fd.get('email').trim(), password: fd.get('password') })); localStorage.typedLogin = 1; await enter(r.session); location.hash = 'manage'; draw(); },
   async register(fd) {
     const r = await run(sb.auth.signUp({ email: fd.get('email').trim(), password: fd.get('password'), options: { data: { shop_name: fd.get('shop_name').trim() } } }));
     if (r.session) { await enter(r.session); location.hash = 'manage'; draw(); toast('ລົງທະບຽນສຳເລັດ'); }
