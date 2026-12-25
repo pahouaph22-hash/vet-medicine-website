@@ -744,7 +744,7 @@ function draw(animate = true) {
   if (db?.shop && TAB_NEED[tab] && !may(TAB_NEED[tab])) tab = 'dash';
   const now = page(), link = (p, t, cls = '') => `<a href="#${p}" class="${cls}"${p === now ? ' aria-current="page"' : ''}>${t}</a>`;
   document.title = info.name;
-  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)}</b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? db.shop ? link('manage', 'ລະບົບຈັດການ') + link('account', isOwner() ? 'ບັນຊີຮ້ານ' : 'ບັນຊີຂອງຂ້ອຍ') : '' : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${db?.shop ? `<span class="ready me">${icon('user')}${esc(db.me.name)}</span>` : ''}${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
+  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)}</b><small>Veterinary & Pharmacy Management System</small><em>ຫຼ້າມົວ ຕົ່ງເຊັ່ງ</em></span></a><div>${db ? db.shop ? link('manage', 'ລະບົບຈັດການ') + link('account', isOwner() ? 'ບັນຊີຮ້ານ' : 'ບັນຊີຂອງຂ້ອຍ') : '' : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${db?.shop ? `<span class="ready me">${icon('user')}${esc(db.me.name)}</span>` : ''}${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
   $('view').innerHTML = PAGES[now](); gate($('view'));
   $('foot').textContent = `${info.name} | Veterinary Management System${info.phone ? ' · ໂທ ' + info.phone : ''}`;
   paintCharts(animate);

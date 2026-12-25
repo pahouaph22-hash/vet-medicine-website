@@ -40,6 +40,7 @@ h1,h2,h3{line-height:1.4;margin:0}
 #head .name .ic{font-size:32px;color:#0dcaf0}
 #head .name b{display:block;font-size:19px;line-height:1.4}
 #head .name small{display:block;font-size:14px;line-height:1.4;color:#ffffffa6}
+#head .name em{display:block;margin-top:3px;font-style:normal;font-weight:600;font-size:15px;line-height:1.5;color:#c7c8ff}
 #head div{display:flex;flex-wrap:wrap;gap:2px}
 #head div a{padding:7px 10px;border-radius:6px;text-decoration:none;color:#cbd5e1;font-size:15px}
 #head div a:hover{background:#ffffff14;color:#fff}
@@ -265,7 +266,7 @@ label.file input{position:absolute;inset:0;width:100%;min-height:0;margin:0;padd
 body:has(#app){--ink:#2b3355;--soft:#666b85;--navy:#151d48;--bg:#f7f8fc}
 body:has(#app) #head{background:#fff;color:var(--navy);box-shadow:0 1px 0 #e9ebf3}
 body:has(#app) #head .name{color:var(--navy)}body:has(#app) #head .name .ic{display:grid;padding:9px;width:44px;height:44px;border-radius:12px;background:#5d5fef;color:#fff}
-body:has(#app) #head .name small{color:var(--soft)}
+body:has(#app) #head .name small{color:var(--soft)}body:has(#app) #head .name em{color:#4547d8}
 body:has(#app) #head div a{color:var(--soft)}body:has(#app) #head div a:hover{background:#f1f1fe;color:#4547d8}body:has(#app) #head div a[aria-current=page]{color:#4547d8}
 body:has(#app) .ready{background:#d9f7ec;color:#006b4b;border-color:#b5ecd8}body:has(#app) .ready .ic{color:#00b887}
 body:has(#app) footer{background:#fff;color:var(--soft);border-color:#e9ebf3}
