@@ -557,10 +557,25 @@ function readPatient(v, p) {
     id: p.id ?? '', animal_id: v.animal_id === 'new' ? '' : v.animal_id, birth_date: birth, birth_estimated: est };
 }
 const healthFields = p => area('allergies', 'ການແພ້ຢາ (ຖ້າຖາມແລ້ວບໍ່ແພ້ ໃຫ້ພິມ "ບໍ່ມີ")', p.allergies, 'rows="1" maxlength="1000"') + area('history', 'ປະຫວັດພະຍາດເກົ່າ', p.history, 'rows="2" maxlength="4000"');
+/* ກວດຄັ້ງໃໝ່: ຢາທີ່ຈ່າຍຄັ້ງຫຼ້າສຸດ, ຢາຄັ້ງກ່ອນໜ້າທີ່ຍັງບໍ່ຮອດວັນຢຸດ ແລະ ລາຍການທີ່ພິມໄວ້ໃນຄັ້ງກ່ອນ */
+function medsBefore(p) {
+  const vs = visitsOf(p), given = b => db.items.filter(i => i.bill_id === b.id), last = vs.find(b => given(b).length), seen = new Set(), names = [], lines = [];
+  vs.forEach(b => {
+    const now = given(b).filter(i => !seen.has(i.medicine_id) && (b === last || i.end_date >= db.today));
+    now.forEach(i => {
+      const name = medName(by(db.medicines, i.medicine_id)) + ':', days = i.end_date ? `${i.start_date || '?'} ຫາ ${i.end_date}` : i.start_date && 'ເລີ່ມ ' + i.start_date;
+      seen.add(i.medicine_id); names.push(name); lines.push(`${name} ${[i.dose, i.route, i.times, days].filter(Boolean).join(' · ')}`);
+    });
+  });
+  const typed = (vs[0]?.current_meds || '').split('\n').map(x => x.trim()).filter(x => x && !names.some(n => x.startsWith(n)) && !(x.match(/ ຫາ (\d{4}-\d\d-\d\d)$/)?.[1] < db.today));
+  const all = [...new Set([...lines, ...typed])]; while (all.join('\n').length > 2000) all.pop();
+  return { text: all.join('\n'), rows: all.length || 1, hint: !vs.length ? '' : !all.length ? 'ປະຫວັດຂອງສັດໂຕນີ້ຍັງບໍ່ມີຢາທີ່ຈ່າຍ. ພິມໃສ່ເອງໄດ້.' : `ດຶງມາຈາກປະຫວັດ${last ? ` (ຈ່າຍຢາຫຼ້າສຸດ ${when(last.visit_at)})` : ''}. ພິມເພີ່ມໄດ້, ຢາທີ່ເຊົາໃຊ້ແລ້ວໃຫ້ລຶບອອກ.` };
+}
 function visitBlocks(b, p, before, n, items = []) {
   const num = (name, label, attr, hint) => field(name, label, b[name], `type="number" ${attr}${hint ? ` placeholder="ຄັ້ງກ່ອນ ${esc(hint)}"` : ''}`), text = (name, label, rows = 2, attr = '') => area(name, label, b[name], `rows="${rows}" maxlength="2000" ${attr}`);
+  const meds = !b.id && p.id ? medsBefore(p) : { text: b.current_meds, rows: 1, hint: '' };
   const usual = opts('status').find(o => o.name === 'ຍັງຢູ່ໃນການຮັກສາ')?.id;
-  return block(n, 'ປະຫວັດການປິ່ນປົວ: ອາການ', `${field('visit_at', 'ວັນທີ ແລະ ເວລາກວດ', when(b.visit_at || Date.now(), true).replace(' ', 'T'), 'type="datetime-local" required')}${field('duration', 'ເປັນມາແລ້ວດົນປານໃດ', b.duration, 'maxlength="200" placeholder="ເຊັ່ນ 3 ມື້"')}${field('vet_name', 'ສັດຕະວະແພດຜູ້ຮັບຜິດຊອບ', b.vet_name, 'required maxlength="200" list="people"')}${text('symptoms', 'ອາການທີ່ເຈົ້າຂອງແຈ້ງ', 2, 'required')}${healthFields(p)}${text('current_meds', 'ຢາທີ່ກຳລັງໃຊ້ຢູ່', 1)}`) +
+  return block(n, 'ປະຫວັດການປິ່ນປົວ: ອາການ', `${field('visit_at', 'ວັນທີ ແລະ ເວລາກວດ', when(b.visit_at || Date.now(), true).replace(' ', 'T'), 'type="datetime-local" required')}${field('duration', 'ເປັນມາແລ້ວດົນປານໃດ', b.duration, 'maxlength="200" placeholder="ເຊັ່ນ 3 ມື້"')}${field('vet_name', 'ສັດຕະວະແພດຜູ້ຮັບຜິດຊອບ', b.vet_name, 'required maxlength="200" list="people"')}${text('symptoms', 'ອາການທີ່ເຈົ້າຂອງແຈ້ງ', 2, 'required')}${healthFields(p)}${area('current_meds', 'ຢາທີ່ກຳລັງໃຊ້ຢູ່', meds.text, `rows="${meds.rows}" maxlength="2000"${meds.hint ? ' aria-describedby="medshint"' : ''}`)}${meds.hint ? `<p class="hint full" id="medshint">${meds.hint}</p>` : ''}`) +
     block(n + 1, 'ປະຫວັດການປິ່ນປົວ: ຜົນກວດ', `<div class="full grid g4">${num('weight', 'ນ້ຳໜັກ (kg)', 'min="0.001" max="100000" step="any"', before?.weight)}${num('temp', 'ອຸນຫະພູມ (°C)', 'min="0" max="60" step="any"', before?.temp)}${num('pulse', 'ຊີບພະຈອນ (ຄັ້ງ/ນາທີ)', 'min="0" max="2000"', before?.pulse)}${num('resp', 'ການຫາຍໃຈ (ຄັ້ງ/ນາທີ)', 'min="0" max="2000"', before?.resp)}</div>${text('exam', 'ຜົນກວດຮ່າງກາຍອື່ນໆ')}${text('lab', 'ຜົນກວດທາງຫ້ອງທົດລອງ')}`) +
     block(n + 2, 'ປະຫວັດການປິ່ນປົວ: ວິນິດໄສ ແລະ ປິ່ນປົວ', `${text('diagnosis', 'ການວິນິດໄສພະຍາດ', 1)}${text('treatment', 'ວິທີປິ່ນປົວ')}${select('status_id', 'ສະຖານະການປິ່ນປົວ', optionsOf(opts('status'), b.status_id ?? (p.id ? usual : filters.bs || usual), '-- ເລືອກສະຖານະ --'))}<label class="two">ຜົນການປິ່ນປົວ<input name="result" value="${esc(b.result)}" maxlength="2000"></label>`) +
     block(n + 3, 'ລາຍການຢາທີ່ໃຊ້', `<div class="full"><p class="hint">ເລືອກຢາຈາກ Stock. ເມື່ອບັນທຶກ ລະບົບຈະຕັດຈຳນວນອອກຈາກ Stock ໃຫ້ເອງ.</p><div id="rows">${items.map(i => medRow(i)).join('')}</div>${btn('add-row', '', icon('plus') + 'ເພີ່ມລາຍການຢາ', 'line green')}</div>${field('prescriber', 'ຜູ້ສັ່ງຢາ', b.prescriber, 'maxlength="200" list="people" placeholder="ປະຫວ່າງ = ສັດຕະວະແພດຂ້າງເທິງ"')}${field('dispenser', 'ຜູ້ຈ່າຍຢາ', b.dispenser, 'maxlength="200" list="people"')}`) +
