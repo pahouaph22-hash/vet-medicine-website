@@ -384,3 +384,26 @@ body:has(.login) :is(#head,#foot){display:none}
 .range .quick button[aria-pressed=true]{background:#5d5fef;border-color:#5d5fef;color:#fff}
 .range .dates{display:flex;flex-wrap:wrap;gap:10px 16px}.range label{display:flex;align-items:center;gap:8px;font-weight:500;white-space:nowrap}.range label input{width:auto;margin:0}
 @media(max-width:640px){.range .quick,.range .dates{width:100%}.range .quick button{flex:1 1 40%}.range label{width:100%}.range label input{flex:1}.range label{display:grid;grid-template-columns:72px 1fr}}
+
+/* ---------- ແບບຟອມຈາກລູກຄ້າ ---------- */
+.linkbox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;justify-content:space-between}.linkbox>div:first-child{flex:1 1 320px;min-width:0}.linkbox .url{display:block;overflow-wrap:anywhere;font-weight:600;color:#4547d8}.linkbox h3{font-size:17px}
+details.answers{margin-bottom:14px;border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--fill)}details.answers summary{cursor:pointer;font-weight:600;color:var(--blue)}details.answers[open] summary{margin-bottom:10px}
+body.intake{--ink:#2b3355;--soft:#5b617c;--blue:#4547d8;--bg:#f7f8fc}
+.intake #top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:14px max(16px,calc(50vw - 344px));background:#fff;border-bottom:1px solid #e9ebf3;color:#151d48;font-size:18px}.intake #top:empty{display:none}
+.intake a{color:#4547d8;font-weight:600}
+.intake main{width:min(100%,720px);margin:0 auto;padding:28px 16px 56px}
+.intake h1{font-size:28px;color:#151d48}.intake h1+.hint{margin:4px 0 16px;font-size:16px}
+.intake .must{color:var(--red);font-style:normal}
+.intake .block{background:#fff;padding:18px;border-color:#e9ebf3;border-radius:14px}
+.intake .block h2{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-size:19px;color:#151d48}
+.intake .block h2 i{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#5d5fef;color:#fff;font-style:normal;font-size:15px}
+.intake .grid{gap:16px;align-items:start}.intake .block label{font-size:16px}
+.intake :is(input:not([type=radio],[type=checkbox]),select,textarea){min-height:48px;border-color:#8d92ac;border-radius:10px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0;min-width:0}.chips legend{padding:0;margin-bottom:6px;font-weight:600}
+.chips label{position:relative;font-weight:500}.chips input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.chips label span{display:block;padding:9px 16px;border:1px solid #8d92ac;border-radius:24px;background:#fff}
+.chips input:checked+span{border-color:#4547d8;background:#4547d8;color:#fff}.chips input:focus-visible+span{outline:3px solid #b9bafa;outline-offset:2px}
+.intake .bad>:is(input,select,textarea){border-color:var(--red);background:#fff5f6}.intake .bad.chips label span{border-color:var(--red)}.intake .bad>:is(legend,span){color:var(--red)}
+.intake form>.err{margin:0 0 12px;padding:12px 16px;border-radius:10px;background:#ffe2e8;color:#a3123a}
+.intake button.main{width:100%;min-height:54px;border-color:#4547d8;border-radius:12px;background:#4547d8;font-weight:700;font-size:18px}.intake form>.hint{margin-top:12px;text-align:center}
+.sent{padding:40px 24px;border:1px solid #e9ebf3;border-radius:14px;background:#fff;text-align:center}.sent p{font-size:17px}.sent button{min-height:48px;margin-top:8px}
