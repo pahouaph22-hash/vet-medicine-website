@@ -35,7 +35,7 @@ function explain(e) {
 async function run(query) {
   busy++; $('busy').hidden = false;
   try { const r = await query; if (r.error) throw r.error; return r.data; }
-  catch (e) { throw new Error(explain(e)); }
+  catch (e) { throw Object.assign(new Error(explain(e)), { code: e?.code }); }
   finally { if (!--busy) $('busy').hidden = true; }
 }
 const loadShop = async () => { db = await run(sb.rpc('load_shop')); logs = null; };
@@ -88,9 +88,9 @@ function table(heads, rows, empty = 'ຍັງບໍ່ມີຂໍ້ມູນ'
 const photos = sb.storage.from('medicine-photos');
 const photoUrl = path => photos.getPublicUrl(path).data.publicUrl;
 /* ຫຍໍ້ຮູບກ່ອນສົ່ງ ເພື່ອໃຫ້ໂຫຼດໄວ ແລະ ບໍ່ເປືອງບ່ອນເກັບ */
-async function shrink(file) {
+async function shrink(file, max = 900) {
   let img; try { img = await createImageBitmap(file); } catch { throw new Error('ເປີດຮູບນີ້ບໍ່ໄດ້. ກະລຸນາໃຊ້ຮູບ JPG ຫຼື PNG.'); }
-  const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'), x = c.getContext('2d');
+  const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'), x = c.getContext('2d');
   c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); img.close();
   return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('ເປີດຮູບນີ້ບໍ່ໄດ້. ກະລຸນາໃຊ້ຮູບ JPG ຫຼື PNG.')), 'image/jpeg', .82));
@@ -102,6 +102,56 @@ async function uploadPhoto(file) {
 }
 /* ລົບໄຟລ໌ທີ່ບໍ່ໃຊ້ແລ້ວ. ຖ້າລົບບໍ່ໄດ້ ບໍ່ກະທົບການບັນທຶກ. */
 const dropPhoto = path => path ? photos.remove([path]).catch(() => {}) : null;
+
+/* ---------- ຮູບອາການໃນບັດປິ່ນປົວ ---------- */
+/* ບ່ອນເກັບເປັນສ່ວນຕົວ: ເປີດໄດ້ດ້ວຍລິ້ງຊົ່ວຄາວ ທີ່ອອກໃຫ້ສະເພາະບັນຊີຂອງຮ້ານ */
+const visitPhotos = sb.storage.from('visit-photos'), MAX_SHOTS = 6, shotLinks = new Map();
+const dropShots = paths => paths?.length ? visitPhotos.remove(paths).catch(() => {}) : null;
+const shotBtn = (src, n) => `<button type="button" class="pic shot" data-act="zoom" data-id="" aria-label="ເບິ່ງຮູບອາການ ${n}"><img ${src} alt="ຮູບອາການ ${n}" loading="lazy"></button>`;
+const shotList = paths => paths?.length ? `<div class="strip">${paths.map((p, i) => shotBtn(`data-shot="${esc(p)}"`, i + 1)).join('')}</div>` : '';
+async function fillShots(root) {
+  const imgs = [...root.querySelectorAll('img[data-shot]:not([src])')], fresh = p => shotLinks.get(p)?.until > Date.now();
+  const need = [...new Set(imgs.map(i => i.dataset.shot))].filter(p => !fresh(p));
+  if (need.length) {
+    const { data } = await visitPhotos.createSignedUrls(need, 43200).catch(() => ({}));
+    (data || []).forEach(x => { if (x.signedUrl) shotLinks.set(x.path, { url: x.signedUrl, until: Date.now() + 216e5 }); });
+  }
+  imgs.forEach(i => { if (fresh(i.dataset.shot)) i.src = shotLinks.get(i.dataset.shot).url; else i.closest('.shot').classList.add('lost'); });
+}
+/* ຮູບໃນຟອມທີ່ເປີດຢູ່: { path } = ບັນທຶກແລ້ວ, { blob, url } = ຫາກໍ່ເລືອກ. ສົ່ງຂຶ້ນຕອນກົດບັນທຶກ. */
+let shots = [], shotJob = Promise.resolve();
+function shotField(b) {
+  shots.forEach(s => s.url && URL.revokeObjectURL(s.url)); shots = (b.photos || []).map(path => ({ path })); shotJob = Promise.resolve();
+  return `<div class="full shots"><b>ຮູບອາການ</b> <span class="hint">(ບໍ່ໃສ່ກໍ່ໄດ້, ສູງສຸດ ${MAX_SHOTS} ຮູບ)</span><div class="strip" id="shots">${shotTiles()}</div><label class="file">${icon('camera')}ເພີ່ມຮູບ<input type="file" id="shotpick" accept="image/*" multiple></label><p class="hint" id="shotsay" role="status"></p></div>`;
+}
+const shotTiles = () => shots.map((s, i) => `<div class="tile">${shotBtn(s.path ? `data-shot="${esc(s.path)}"` : `src="${s.url}"`, i + 1)}${iconBtn('rm-shot', i, 'xmark', `ເອົາຮູບ ${i + 1} ອອກ`, 'solid')}</div>`).join('');
+function showShots(say = '') {
+  $('shots').innerHTML = shotTiles(); $('shotsay').textContent = say; $('shotpick').closest('label').hidden = shots.length >= MAX_SHOTS; fillShots($('shots'));
+}
+async function addShots(files) {
+  const mine = shots; let say = '';
+  for (const file of files) {
+    if (mine.length >= MAX_SHOTS) { say = `ໃສ່ໄດ້ສູງສຸດ ${MAX_SHOTS} ຮູບ. ຮູບທີ່ເກີນບໍ່ໄດ້ເພີ່ມ.`; break; }
+    try { const blob = await shrink(file, 1600); if (mine !== shots) return; mine.push({ blob, url: URL.createObjectURL(blob) }); } catch (x) { say = `${file.name}: ${x.message}`; }
+  }
+  if (mine === shots && $('shots')) showShots(say);
+}
+/* ສົ່ງຮູບໃໝ່ກ່ອນ ແລ້ວຈຶ່ງບັນທຶກບັດ. ລົບໄຟລ໌ສະເພາະເມື່ອຮູ້ແນ່ວ່າບໍ່ມີບັດໃດໃຊ້ມັນ:
+   ຖ້າເນັດຂາດກາງທາງ (ບໍ່ມີ code) ບັດອາດບັນທຶກແລ້ວ, ຈຶ່ງປະຮູບໄວ້. */
+async function saveShots(old, save) {
+  await shotJob;
+  const added = [], paths = []; let saved;
+  try {
+    for (const s of shots) {
+      const path = s.path || `${db.shop.id}/${crypto.randomUUID()}.jpg`;
+      if (!s.path) { await run(visitPhotos.upload(path, s.blob, { contentType: 'image/jpeg', cacheControl: '31536000' })); added.push(path); }
+      paths.push(path);
+    }
+  } catch (x) { dropShots(added); throw x; }
+  try { saved = await save(paths); } catch (x) { if (x.code) dropShots(added); throw x; }
+  dropShots((old || []).filter(p => !paths.includes(p)));
+  return saved;
+}
 
 /* ========== ໜ້າຂອງເວັບ ========== */
 const PAGES = {
@@ -204,7 +254,7 @@ const textList = rows => rows.filter(r => r[1]).map(r => `<div class="say"><b>${
 const vitals = b => [['ນ້ຳໜັກ', b.weight, 'kg'], ['ອຸນຫະພູມ', b.temp, '°C'], ['ຊີບພະຈອນ', b.pulse, 'ຄັ້ງ/ນາທີ'], ['ການຫາຍໃຈ', b.resp, 'ຄັ້ງ/ນາທີ']].filter(v => v[1] !== null);
 function visitHtml(b) {
   const part = (title, html) => html ? `<section><h4>${title}</h4>${html}</section>` : '', vs = vitals(b), items = db.items.filter(i => i.bill_id === b.id);
-  return part('ອາການ', textList([['ອາການທີ່ເຈົ້າຂອງແຈ້ງ', b.symptoms], ['ເປັນມາແລ້ວ', b.duration], ['ຢາທີ່ກຳລັງໃຊ້ (ຕອນມາກວດ)', b.current_meds]])) +
+  return part('ອາການ', textList([['ອາການທີ່ເຈົ້າຂອງແຈ້ງ', b.symptoms], ['ເປັນມາແລ້ວ', b.duration], ['ຢາທີ່ກຳລັງໃຊ້ (ຕອນມາກວດ)', b.current_meds]]) + shotList(b.photos)) +
     part('ຜົນກວດ', (vs.length ? `<div class="vitals">${vs.map(v => `<div><span>${v[0]}</span><b>${esc(v[1])}</b> ${v[2]}</div>`).join('')}</div>` : '') + textList([['ຜົນກວດຮ່າງກາຍ', b.exam], ['ຜົນກວດທາງຫ້ອງທົດລອງ', b.lab]])) +
     part('ວິນິດໄສ ແລະ ປິ່ນປົວ', textList([['ການວິນິດໄສພະຍາດ', b.diagnosis], ['ວິທີປິ່ນປົວ', b.treatment], ['ຜົນການປິ່ນປົວ', b.result]])) +
     part('ຢາທີ່ຈ່າຍ', items.length ? table([['ຢາ'], ['ຂະໜາດຕໍ່ຄັ້ງ'], ['ຄວາມຖີ່'], ['ໄລຍະເວລາ'], ['ຈຳນວນຈ່າຍ']], items.map(i => [
@@ -263,7 +313,7 @@ function patientPage(p) {
     <div class="top"><h2>${esc(p.name)} <small class="code">${esc(p.code)}</small></h2>${last ? badge('info', nm(db.options, last.status_id)) : ''}</div>${allergy(p)}
     <div class="cols2">${card(`<h3 class="blue">${icon('paw')}ຂໍ້ມູນສັດ</h3>${factList([['ຊະນິດ / ສາຍພັນ', kindOf(p)], ['ເພດ', [SEX[p.sex], NEUTER[p.neutered]].filter(Boolean).join(', ')], ['ອາຍຸ', age(p)], ['ນ້ຳໜັກຫຼ້າສຸດ', weights[0] && `${weights[0].weight} kg (${when(weights[0].visit_at)})`], ['ສີ', p.color], ['Microchip', p.microchip]])}${textList([['ປະຫວັດພະຍາດເກົ່າ', p.history]])}`)}
     ${card(`<h3 class="blue">${icon('user')}ເຈົ້າຂອງ</h3>${factList([['ຊື່', o.name], ['ເບີໂທ', o.phone && `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>`, 1], ['ທີ່ຢູ່', place(o)]])}${btn('edit-patient', '', icon('plus') + 'ເພີ່ມສັດອີກໂຕຂອງເຈົ້າຂອງນີ້', 'line', o.id)}${due.length ? `<h3 class="blue gap">${icon('calendar-check')}ນັດໝາຍ</h3>${due.map(d => `<p class="dueline">${esc(d.date)} ${dueTag(d.date)} ${esc(d.what)}</p>`).join('')}` : ''}`)}</div>
-    ${card(`<h3 class="blue">${icon('notes-medical')}ປະຫວັດການປິ່ນປົວ (${vs.length} ຄັ້ງ)</h3>${vs.map((b, i) => `<details class="visit"${i ? '' : ' open'}><summary><b class="nw">${when(b.visit_at, true)}</b><span>${esc(b.diagnosis || b.symptoms || b.code)}</span>${badge('info', nm(db.options, b.status_id))}</summary><div class="vbody">${visitHtml(b)}<div class="vact"><small>${esc(b.code)}</small>${printBtn(b)}${editDel('bill', b.id)}</div></div></details>`).join('') || '<div class="none">ຍັງບໍ່ເຄີຍກວດ. ກົດ "ກວດຄັ້ງໃໝ່" ເພື່ອບັນທຶກຄັ້ງທຳອິດ.</div>'}`)}
+    ${card(`<h3 class="blue">${icon('notes-medical')}ປະຫວັດການປິ່ນປົວ (${vs.length} ຄັ້ງ)</h3>${vs.map((b, i) => `<details class="visit"${i ? '' : ' open'}><summary><b class="nw">${when(b.visit_at, true)}</b><span>${esc(b.diagnosis || b.symptoms || b.code)}</span>${b.photos?.length ? `<small class="nw">${icon('camera')} ${b.photos.length} ຮູບ</small>` : ''}${badge('info', nm(db.options, b.status_id))}</summary><div class="vbody">${visitHtml(b)}<div class="vact"><small>${esc(b.code)}</small>${printBtn(b)}${editDel('bill', b.id)}</div></div></details>`).join('') || '<div class="none">ຍັງບໍ່ເຄີຍກວດ. ກົດ "ກວດຄັ້ງໃໝ່" ເພື່ອບັນທຶກຄັ້ງທຳອິດ.</div>'}`)}
     ${weights.length > 1 ? card(`<h3 class="blue">${icon('weight-scale')}ນ້ຳໜັກແຕ່ລະຄັ້ງ (kg)</h3><div class="plot low"><canvas id="chartWeight" role="img" aria-label="${esc([...weights].reverse().map(b => `${when(b.visit_at)} ${b.weight} kg`).join(', '))}"></canvas></div>`) : ''}
     ${card(`<h3 class="blue">${icon('syringe')}ວັກຊີນ ແລະ ການຖ່າຍພະຍາດ</h3>${table([['ວັນທີໃຫ້'], ['ປະເພດ'], ['ຊື່'], ['ຄັ້ງຕໍ່ໄປ'], ['Lot'], ['ຜູ້ໃຫ້'], ['ຈັດການ', 'act']], prev.map(v => [`<span class="nw">${esc(v.given_on)}</span>`, badge('secondary', PREVENT[v.kind]), `<b>${esc(v.name)}</b>`, esc(v.next_on || '-'), esc(v.lot_no || '-'), esc(v.vet_name || '-'), editDel('prevention', v.id, p.id)]), 'ຍັງບໍ່ມີບັນທຶກ')}`)}
     <p class="end">${btn('del-patient', p.id, icon('trash') + 'ລົບສັດໂຕນີ້', 'bad')}</p>`;
@@ -419,13 +469,14 @@ async function stockLog(id) {
 const LOG_TABLES = { medicines: 'ຢາ', bills: 'ບັດປິ່ນປົວ', patients: 'ຂໍ້ມູນສັດປ່ວຍ', owners: 'ເຈົ້າຂອງສັດ', preventions: 'ວັກຊີນ / ຖ່າຍພະຍາດ', cash_entries: 'ລາຍຮັບ-ລາຍຈ່າຍ', animals: 'ຊະນິດສັດ', options: 'ຕົວເລືອກ', provinces: 'ແຂວງ', districts: 'ເມືອງ', shops: 'ຂໍ້ມູນຮ້ານ', shop_staff: 'ບັນຊີພະນັກງານ' };
 const LOG_ACTS = { add: ['success', 'ເພີ່ມ'], edit: ['warning', 'ແກ້ໄຂ'], delete: ['danger', 'ລົບ'], stock: ['info', 'ປັບ Stock'] };
 const COLS = { code: 'ລະຫັດ', name: 'ຊື່', trade_name: 'ຊື່ການຄ້າ', strength: 'ຄວາມແຮງ', category_id: 'ໝວດໝູ່', type_id: 'ປະເພດ', price: 'ລາຄາ', qty: 'ຈຳນວນ', instruction: 'ຂໍ້ກຳກັບການໃຊ້', lot_no: 'Lot', mfg_date: 'ວັນຜະລິດ', exp_date: 'ວັນໝົດອາຍຸ', active: 'ໃຊ້ງານຢູ່', photo: 'ຮູບ',
-  visit_at: 'ວັນທີກວດ', status_id: 'ສະຖານະ', symptoms: 'ອາການ', duration: 'ເປັນມາແລ້ວ', current_meds: 'ຢາທີ່ກຳລັງໃຊ້', weight: 'ນ້ຳໜັກ (kg)', temp: 'ອຸນຫະພູມ (°C)', pulse: 'ຊີບພະຈອນ', resp: 'ການຫາຍໃຈ', exam: 'ຜົນກວດຮ່າງກາຍ', lab: 'ຜົນຫ້ອງທົດລອງ', diagnosis: 'ການວິນິດໄສ', treatment: 'ວິທີປິ່ນປົວ', result: 'ຜົນການປິ່ນປົວ', vet_name: 'ສັດຕະວະແພດ / ຜູ້ໃຫ້', prescriber: 'ຜູ້ສັ່ງຢາ', dispenser: 'ຜູ້ຈ່າຍຢາ', next_visit: 'ນັດຄັ້ງຕໍ່ໄປ', drug_response: 'ຜົນຕອບສະໜອງຕໍ່ຢາ', side_effects: 'ອາການຂ້າງຄຽງ', home_care: 'ການດູແລຢູ່ເຮືອນ', receipt: 'ໃບບິນ', rx: 'ຢາທີ່ຈ່າຍ',
+  visit_at: 'ວັນທີກວດ', status_id: 'ສະຖານະ', symptoms: 'ອາການ', photos: 'ຮູບອາການ', duration: 'ເປັນມາແລ້ວ', current_meds: 'ຢາທີ່ກຳລັງໃຊ້', weight: 'ນ້ຳໜັກ (kg)', temp: 'ອຸນຫະພູມ (°C)', pulse: 'ຊີບພະຈອນ', resp: 'ການຫາຍໃຈ', exam: 'ຜົນກວດຮ່າງກາຍ', lab: 'ຜົນຫ້ອງທົດລອງ', diagnosis: 'ການວິນິດໄສ', treatment: 'ວິທີປິ່ນປົວ', result: 'ຜົນການປິ່ນປົວ', vet_name: 'ສັດຕະວະແພດ / ຜູ້ໃຫ້', prescriber: 'ຜູ້ສັ່ງຢາ', dispenser: 'ຜູ້ຈ່າຍຢາ', next_visit: 'ນັດຄັ້ງຕໍ່ໄປ', drug_response: 'ຜົນຕອບສະໜອງຕໍ່ຢາ', side_effects: 'ອາການຂ້າງຄຽງ', home_care: 'ການດູແລຢູ່ເຮືອນ', receipt: 'ໃບບິນ', rx: 'ຢາທີ່ຈ່າຍ',
   owner_name: 'ເຈົ້າຂອງ', owner_id: 'ເຈົ້າຂອງ', patient_id: 'ສັດ', animal_id: 'ຊະນິດສັດ', phone: 'ເບີໂທ', address: 'ທີ່ຢູ່', village: 'ບ້ານ', district_id: 'ເມືອງ', province_id: 'ແຂວງ', breed: 'ສາຍພັນ', sex: 'ເພດ', neutered: 'ການຕອນ', birth_date: 'ວັນເກີດ', birth_estimated: 'ອາຍຸໂດຍປະມານ', color: 'ສີ', microchip: 'Microchip', history: 'ປະຫວັດພະຍາດ', allergies: 'ການແພ້ຢາ', kind: 'ປະເພດລາຍການ', given_on: 'ວັນທີໃຫ້', next_on: 'ຄັ້ງຕໍ່ໄປ', day: 'ວັນທີ', amount: 'ຈຳນວນເງິນ', note: 'ໝາຍເຫດ', joined_at: 'ລົງທະບຽນເມື່ອ', ...Object.fromEntries(PERMS.map(([k, name]) => ['p_' + k, 'ສິດ: ' + name])) };
 const LOG_KINDS = { in: 'ລາຍຮັບ', out: 'ລາຍຈ່າຍ', ...PREVENT, ...Object.fromEntries(KINDS.map(k => [k[0], k[1]])) };
 function logValue(col, v) {
   if (v === null || v === undefined || v === '') return '(ຫວ່າງ)';
   if (typeof v === 'boolean') return v ? 'ເປີດ' : 'ປິດ';
   if (col === 'photo') return 'ມີຮູບ';
+  if (col === 'photos') return v.length + ' ຮູບ';
   if (col === 'receipt') return [...(v.fees || []).map(f => `${f.name} ${money(f.amount)}`), ...(v.prices || []).map(p => `${nm(db.medicines, p.medicine_id)} ${money(p.price)}/ໜ່ວຍ`), v.discount ? `ສ່ວນຫຼຸດ ${money(v.discount)}` : ''].filter(Boolean).join('\n');
   if (['price', 'amount'].includes(col)) return money(v) + ' ກີບ';
   if (['visit_at', 'joined_at'].includes(col)) return when(v, true);
@@ -464,7 +515,7 @@ function openForm(title, body, save, o = {}) {
   const d = $('dlg'), tone = o.tone || 'primary'; d.className = o.size || '';
   d.innerHTML = `<form><div class="mhead ${tone}"><h2>${o.icon ? icon(o.icon) : ''}${esc(title)}</h2><button type="button" data-act="close" class="x" aria-label="ປິດ">${icon('xmark')}</button></div><div class="mbody">${body}${err}</div>
     <div class="mfoot">${btn('close', '', save ? 'ຍົກເລີກ' : 'ອັດ', 'secondary')}${save ? `<button class="main ${tone}">${o.ok || 'ບັນທຶກ'}</button>` : ''}</div></form>`;
-  gate(d); onSave = save; if (!d.open) d.showModal();
+  gate(d); fillShots(d); onSave = save; if (!d.open) d.showModal();
 }
 const upsert = (name, id, row) => id ? sb.from(name).update(row).eq('id', id) : sb.from(name).insert(row);
 let billOld = {};
@@ -574,8 +625,9 @@ function medsBefore(p) {
 function visitBlocks(b, p, before, n, items = []) {
   const num = (name, label, attr, hint) => field(name, label, b[name], `type="number" ${attr}${hint ? ` placeholder="ຄັ້ງກ່ອນ ${esc(hint)}"` : ''}`), text = (name, label, rows = 2, attr = '') => area(name, label, b[name], `rows="${rows}" maxlength="2000" ${attr}`);
   const meds = !b.id && p.id ? medsBefore(p) : { text: b.current_meds, rows: 1, hint: '' };
+  const past = visitsOf(p).find(x => x.photos?.length && x.id !== b.id && (!b.id || x.visit_at < b.visit_at));
   const usual = opts('status').find(o => o.name === 'ຍັງຢູ່ໃນການຮັກສາ')?.id;
-  return block(n, 'ປະຫວັດການປິ່ນປົວ: ອາການ', `${field('visit_at', 'ວັນທີ ແລະ ເວລາກວດ', when(b.visit_at || Date.now(), true).replace(' ', 'T'), 'type="datetime-local" required')}${field('duration', 'ເປັນມາແລ້ວດົນປານໃດ', b.duration, 'maxlength="200" placeholder="ເຊັ່ນ 3 ມື້"')}${field('vet_name', 'ສັດຕະວະແພດຜູ້ຮັບຜິດຊອບ', b.vet_name, 'required maxlength="200" list="people"')}${text('symptoms', 'ອາການທີ່ເຈົ້າຂອງແຈ້ງ', 2, 'required')}${healthFields(p)}${area('current_meds', 'ຢາທີ່ກຳລັງໃຊ້ຢູ່', meds.text, `rows="${meds.rows}" maxlength="2000"${meds.hint ? ' aria-describedby="medshint"' : ''}`)}${meds.hint ? `<p class="hint full" id="medshint">${meds.hint}</p>` : ''}`) +
+  return block(n, 'ປະຫວັດການປິ່ນປົວ: ອາການ', `${field('visit_at', 'ວັນທີ ແລະ ເວລາກວດ', when(b.visit_at || Date.now(), true).replace(' ', 'T'), 'type="datetime-local" required')}${field('duration', 'ເປັນມາແລ້ວດົນປານໃດ', b.duration, 'maxlength="200" placeholder="ເຊັ່ນ 3 ມື້"')}${field('vet_name', 'ສັດຕະວະແພດຜູ້ຮັບຜິດຊອບ', b.vet_name, 'required maxlength="200" list="people"')}${text('symptoms', 'ອາການທີ່ເຈົ້າຂອງແຈ້ງ', 2, 'required')}${shotField(b)}${past ? `<div class="full shots"><b>ຮູບຄັ້ງກ່ອນ</b> <span class="hint">(${when(past.visit_at)}, ກົດຮູບເພື່ອທຽບ)</span>${shotList(past.photos)}</div>` : ''}${healthFields(p)}${area('current_meds', 'ຢາທີ່ກຳລັງໃຊ້ຢູ່', meds.text, `rows="${meds.rows}" maxlength="2000"${meds.hint ? ' aria-describedby="medshint"' : ''}`)}${meds.hint ? `<p class="hint full" id="medshint">${meds.hint}</p>` : ''}`) +
     block(n + 1, 'ປະຫວັດການປິ່ນປົວ: ຜົນກວດ', `<div class="full grid g4">${num('weight', 'ນ້ຳໜັກ (kg)', 'min="0.001" max="100000" step="any"', before?.weight)}${num('temp', 'ອຸນຫະພູມ (°C)', 'min="0" max="60" step="any"', before?.temp)}${num('pulse', 'ຊີບພະຈອນ (ຄັ້ງ/ນາທີ)', 'min="0" max="2000"', before?.pulse)}${num('resp', 'ການຫາຍໃຈ (ຄັ້ງ/ນາທີ)', 'min="0" max="2000"', before?.resp)}</div>${text('exam', 'ຜົນກວດຮ່າງກາຍອື່ນໆ')}${text('lab', 'ຜົນກວດທາງຫ້ອງທົດລອງ')}`) +
     block(n + 2, 'ປະຫວັດການປິ່ນປົວ: ວິນິດໄສ ແລະ ປິ່ນປົວ', `${text('diagnosis', 'ການວິນິດໄສພະຍາດ', 1)}${text('treatment', 'ວິທີປິ່ນປົວ')}${select('status_id', 'ສະຖານະການປິ່ນປົວ', optionsOf(opts('status'), b.status_id ?? (p.id ? usual : filters.bs || usual), '-- ເລືອກສະຖານະ --'))}<label class="two">ຜົນການປິ່ນປົວ<input name="result" value="${esc(b.result)}" maxlength="2000"></label>`) +
     block(n + 3, 'ລາຍການຢາທີ່ໃຊ້', `<div class="full"><p class="hint">ເລືອກຢາຈາກ Stock. ເມື່ອບັນທຶກ ລະບົບຈະຕັດຈຳນວນອອກຈາກ Stock ໃຫ້ເອງ.</p><div id="rows">${items.map(i => medRow(i)).join('')}</div>${btn('add-row', '', icon('plus') + 'ເພີ່ມລາຍການຢາ', 'line green')}</div>${field('prescriber', 'ຜູ້ສັ່ງຢາ', b.prescriber, 'maxlength="200" list="people" placeholder="ປະຫວ່າງ = ສັດຕະວະແພດຂ້າງເທິງ"')}${field('dispenser', 'ຜູ້ຈ່າຍຢາ', b.dispenser, 'maxlength="200" list="people"')}`) +
@@ -615,7 +667,7 @@ const EDIT = {
     }, { size: 'xl', icon: 'paw' }), showPlace($('dlg').querySelector('form')));
     billOld = {};
     openForm('ເພີ່ມບັດປິ່ນປົວໃໝ່', ownerBlock(o) + animalBlock(p) + visitBlocks({}, p, null, 3) + people(), async fd => {
-      const visit = readVisit(fd), saved = await run(sb.rpc('save_new_visit', { p: { patient: readPatient(visit, {}), visit } }));
+      const visit = readVisit(fd), saved = await saveShots([], photos => run(sb.rpc('save_new_visit', { p: { patient: readPatient(visit, {}), visit: { ...visit, photos } } })));
       await loadShop(); openId = String(saved); draw(); scrollTo(0, 0);
     }, { size: 'xl', icon: 'stethoscope' });
     const form = $('dlg').querySelector('form'); showPlace(form); showOwner(form);
@@ -630,7 +682,7 @@ const EDIT = {
     const b = by(db.bills, id) || {}, p = by(db.patients, b.patient_id || patientId), items = id ? db.items.filter(i => i.bill_id === b.id) : [], before = visitsOf(p).find(x => x.id !== b.id && (!id || x.visit_at < b.visit_at));
     billOld = {}; items.forEach(i => { billOld[i.medicine_id] = (billOld[i.medicine_id] || 0) + i.qty; });
     openForm(id ? 'ແກ້ໄຂບັດປິ່ນປົວ ' + b.code : 'ກວດຄັ້ງໃໝ່', `<p class="who">${icon('paw')}<b>${esc(p.name)}</b> ${esc(p.code)} · ${esc(kindOf(p))} · ເຈົ້າຂອງ ${esc(ownerOf(p).name)}</p>${allergy(p)}` + visitBlocks(b, p, before, 1, items) + people(),
-      fd => change(sb.rpc('save_bill', { p: { ...readVisit(fd), id: id || '', patient_id: p.id } })), { size: 'xl', icon: 'stethoscope' });
+      async fd => { await saveShots(b.photos, photos => run(sb.rpc('save_bill', { p: { ...readVisit(fd), id: id || '', patient_id: p.id, photos } }))); await loadShop(); draw(); }, { size: 'xl', icon: 'stethoscope' });
     showLeft();
   },
   med(id) {
@@ -678,7 +730,7 @@ const EDIT = {
   }
 };
 const DEL = {
-  bill: ['ທ່ານຕ້ອງການລົບປະຫວັດການປິ່ນປົວນີ້ແມ່ນບໍ່? ຢາໃນບັດຈະຖືກຄືນເຂົ້າ Stock.', id => change(sb.rpc('delete_bill', { p_id: Number(id) }))],
+  bill: ['ທ່ານຕ້ອງການລົບປະຫວັດການປິ່ນປົວນີ້ແມ່ນບໍ່? ຢາໃນບັດຈະຖືກຄືນເຂົ້າ Stock, ຮູບອາການຈະຖືກລົບນຳ.', async id => { const { photos } = by(db.bills, id); await run(sb.rpc('delete_bill', { p_id: Number(id) })); dropShots(photos); await loadShop(); draw(); }],
   patient: ['ທ່ານຕ້ອງການລົບສັດໂຕນີ້ແມ່ນບໍ່? ບັນທຶກວັກຊີນ ແລະ ຖ່າຍພະຍາດຂອງມັນຈະຖືກລົບນຳ. ສັດທີ່ມີບັດປິ່ນປົວແລ້ວ ລົບບໍ່ໄດ້.', async id => {
     const p = by(db.patients, id); await run(sb.from('patients').delete().eq('id', id));
     if (!db.patients.some(x => x.owner_id === p.owner_id && x.id !== p.id)) await run(sb.from('owners').delete().eq('id', p.owner_id)); // ເຈົ້າຂອງທີ່ບໍ່ມີສັດເຫຼືອ
@@ -797,7 +849,7 @@ function draw(animate = true) {
   const now = page(), link = (p, t, cls = '') => `<a href="#${p}" class="${cls}"${p === now ? ' aria-current="page"' : ''}>${t}</a>`;
   document.title = info.name;
   $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)} <em>ຫຼ້າມົວ ຕົ່ງເຊັ່ງ</em></b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? db.shop ? isDemo() ? '' : link('manage', 'ລະບົບຈັດການ') + link('account', isOwner() ? 'ບັນຊີຮ້ານ' : 'ບັນຊີຂອງຂ້ອຍ') : '' : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${db?.shop ? `<span class="ready me">${icon('user')}${esc(isDemo() ? db.shop.name : db.me.name)}</span>` : ''}${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
-  $('view').innerHTML = PAGES[now](); gate($('view'));
+  $('view').innerHTML = PAGES[now](); gate($('view')); fillShots($('view'));
   $('foot').textContent = `${info.name} | Veterinary Management System${info.phone ? ' · ໂທ ' + info.phone : ''}`;
   if (isDemo()) $('foot').insertAdjacentHTML('beforeend', '<br>ຮ້ານຕົວຢ່າງ: ທຸກຄົນທີ່ມີລິ້ງເຫັນ ແລະ ແກ້ໄດ້, ຢ່າໃສ່ຂໍ້ມູນລູກຄ້າແທ້. <a href="#login">ເຂົ້າຮ້ານຂອງຂ້ອຍ</a>');
   paintCharts(animate);
@@ -873,6 +925,9 @@ document.addEventListener('click', async e => {
   else if (act === 'rm-fee') { const form = b.form; b.closest('.fee').remove(); showTotal(form); }
   else if (act === 'view-photo') { const m = by(db.medicines, id); openForm(medName(m), `<img class="full-photo" src="${esc(photoUrl(m.photo))}" alt="${esc(m.name)}">`, null, { tone: 'success' }); }
   else if (act === 'rm-photo') { const f = b.form.elements; f.file.value = f.photo.value = ''; showShot(b.form); f.file.focus(); }
+  else if (act === 'zoom') { const src = b.querySelector('img').src; if (src) { $('zoom').querySelector('img').src = src; $('zoom').showModal(); } }
+  else if (act === 'unzoom') $('zoom').close();
+  else if (act === 'rm-shot') { const [s] = shots.splice(id, 1); if (s.url) URL.revokeObjectURL(s.url); showShots(); $('shotpick').focus(); }
   else if (act === 'open-same') { EDIT.med(id); $('dlg').querySelector('[name=qty]').focus(); }
   else if (act === 'kpi') viewKpi(id);
   else if (act === 'stock-log') stockLog(id).catch(x => toast(x.message));
@@ -952,7 +1007,10 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => { if (e.target.name === 'qty' && e.target.closest('.rx')) showLeft(); else if (e.target.form?.elements.paper) showTotal(e.target.form); });
 document.addEventListener('input', e => { if (e.target.name === 'name' && e.target.closest('dialog') && $('same')) showSame(e.target.value); });
-document.addEventListener('change', e => { if (e.target.name === 'file') showShot(e.target.form); });
+document.addEventListener('change', e => {
+  if (e.target.name === 'file') showShot(e.target.form);
+  else if (e.target.id === 'shotpick') { const files = [...e.target.files]; e.target.value = ''; shotJob = shotJob.then(() => addShots(files)); }
+});
 document.addEventListener('input', e => { if (e.target.name === 'qty' && e.target.form?.querySelector('.stocknote')) showNote(e.target.form); });
 /* ປີດ-ເປີດ ສິດຂອງພະນັກງານ: ບັນທຶກທັນທີ */
 document.addEventListener('change', async e => {
@@ -965,7 +1023,7 @@ document.addEventListener('change', async e => {
 /* ຟອມຍາວ: ກົດ Esc ບໍ່ໃຫ້ປິດ ເພື່ອບໍ່ໃຫ້ຂໍ້ມູນທີ່ພິມແລ້ວເສຍ */
 $('dlg').addEventListener('cancel', e => { if (e.target === $('dlg') && $('dlg').className === 'xl' && onSave) { e.preventDefault(); toast('ກົດ "ຍົກເລີກ" ຖ້າຕ້ອງການປິດໂດຍບໍ່ບັນທຶກ'); } });
 addEventListener('hashchange', async () => {
-  if ($('dlg').open) $('dlg').close();
+  if ($('zoom').open) $('zoom').close(); if ($('dlg').open) $('dlg').close();
   if (!db && page() === 'login' && location.hash !== '#login' && DEMO.on) await start(null).catch(x => toast(x.message)); // ອອກຈາກໜ້າ login ກັບໄປຮ້ານຕົວຢ່າງ
   draw(); scrollTo(0, 0);
 });
