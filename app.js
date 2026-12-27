@@ -482,14 +482,34 @@ function showLeft() {
     p.textContent = !id || !used[id] ? '' : rest < 0 ? `Stock ບໍ່ພໍ: ມີ ${have}, ຕ້ອງການ ${used[id]}` : `Stock: ມີ ${have}, ບັນທຶກແລ້ວຈະເຫຼືອ ${rest}`;
   });
 }
+const medChoices = () => db.medicines.filter(m => m.id in billOld || m.active).map(m => {
+  const left = stockFor(m.id), why = m.id in billOld ? '' : expiry(m)[2] === 'expired' ? 'ໝົດອາຍຸ' : m.qty <= 0 ? 'Stock ໝົດ' : '', name = medName(m);
+  return { id: m.id, why, name, text: `${name} [${why || 'ເຫຼືອ: ' + left}]` };
+}).sort((a, b) => !!a.why - !!b.why);
+/* ຊ່ອງເລືອກຢາ: ພິມຕົວອັກສອນ ແລ້ວສະແດງສະເພາະຢາທີ່ຂຶ້ນຕົ້ນດ້ວຍຕົວນັ້ນ. ລະຫັດຢາທີ່ເລືອກແລ້ວຢູ່ໃນຊ່ອງເຊື່ອງ medicine_id. */
+let medKey = 0;
+const medId = box => box.closest('.rx').querySelector('[name=medicine_id]');
+const medText = box => medChoices().find(m => String(m.id) === medId(box).value)?.text || '';
+function showMeds(box, open) {
+  const list = box.nextElementSibling, q = box.value === medText(box) ? '' : box.value.trim().toLowerCase(), was = list.hidden;
+  if (open) list.innerHTML = medChoices().filter(m => m.name.toLowerCase().startsWith(q)).map(m => `<li role="option" id="${list.id}-${esc(m.id)}" data-med="${esc(m.id)}" aria-selected="false"${m.why ? ' aria-disabled="true"' : ''}>${esc(m.text)}</li>`).join('') || `<li class="hint">ບໍ່ມີຢາທີ່ຂຶ້ນຕົ້ນດ້ວຍ "${esc(box.value.trim())}"</li>`;
+  list.hidden = !open; box.setAttribute('aria-expanded', open); box.removeAttribute('aria-activedescendant');
+  if (open) { list.scrollTop = 0; if (was) list.scrollIntoView({ block: 'nearest' }); }
+}
+function setMed(box, id) {
+  const el = medId(box), changed = el.value !== String(id); el.value = id; box.value = medText(box); showMeds(box, false);
+  if (changed) el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+/* ອອກຈາກຊ່ອງໂດຍບໍ່ໄດ້ເລືອກ: ຖ້າພິມຊື່ຄົບຖືວ່າເລືອກ, ບໍ່ດັ່ງນັ້ນກັບໄປເປັນຢາທີ່ເລືອກໄວ້. ຊື່ທີ່ເຫັນ ກັບ ຢາທີ່ຈະຕັດ Stock ຈຶ່ງກົງກັນສະເໝີ. */
+function leaveMed(box) {
+  const q = box.value.trim().toLowerCase(), m = medChoices().find(x => !x.why && x.name.toLowerCase() === q);
+  setMed(box, m ? m.id : medId(box).value);
+}
 function medRow(i) {
-  const list = db.medicines.filter(m => m.id in billOld || m.active).map(m => {
-    const left = stockFor(m.id), why = m.id in billOld ? '' : expiry(m)[2] === 'expired' ? 'ໝົດອາຍຸ' : m.qty <= 0 ? 'Stock ໝົດ' : '';
-    return { id: m.id, why, text: `${medName(m)} [${why || 'ເຫຼືອ: ' + left}]` };
-  }).sort((a, b) => !!a.why - !!b.why);
+  const list = medChoices(), key = 'meds' + ++medKey;
   if (!list.some(m => !m.why)) return `<p class="note">${list.length ? `ຢາທັງ ${list.length} ລາຍການມີ Stock ເປັນ 0 ຫຼື ໝົດອາຍຸ, ຈຶ່ງຈ່າຍບໍ່ໄດ້` : 'ຍັງບໍ່ມີຢາໃນ Stock'}. ໃຫ້ໃສ່ຈຳນວນໃນເມນູ "ຈັດການຂໍ້ມູນຢາ" ກ່ອນ.</p>`;
   const input = (name, val, attr) => `<input name="${name}" value="${esc(val)}" ${attr}>`, cell = (label, html, cls = '') => `<label class="${cls}">${label}${html}</label>`;
-  return `<fieldset class="rx"><legend class="sr">ລາຍການຢາ</legend>${cell('ຢາ', `<select name="medicine_id" required><option value="">-- ເລືອກຢາຈາກ Stock --</option>${list.map(m => `<option value="${m.id}"${m.id === i?.medicine_id ? ' selected' : ''}${m.why ? ' disabled' : ''}>${esc(m.text)}</option>`).join('')}</select>`, 'wide')}${iconBtn('rm-row', '', 'xmark', 'ລົບລາຍການຢາ', 'solid')}<div class="label full">${adviceOf(by(db.medicines, i?.medicine_id))}</div>
+  return `<fieldset class="rx"><legend class="sr">ລາຍການຢາ</legend>${cell('ຢາ', `<span class="combo"><input class="medbox" value="${esc(list.find(m => m.id === i?.medicine_id)?.text)}" placeholder="ພິມຊື່ຢາ ຫຼື ເລືອກຈາກ Stock" aria-label="ຢາ" role="combobox" aria-expanded="false" aria-controls="${key}" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" required><ul id="${key}" role="listbox" aria-label="ຢາໃນ Stock" hidden></ul></span><input type="hidden" name="medicine_id" value="${esc(i?.medicine_id)}">`, 'wide')}${iconBtn('rm-row', '', 'xmark', 'ລົບລາຍການຢາ', 'solid')}<div class="label full">${adviceOf(by(db.medicines, i?.medicine_id))}</div>
     ${cell('ຂະໜາດຕໍ່ຄັ້ງ', input('dose', i?.dose, 'maxlength="200" placeholder="ເຊັ່ນ 5 mL ຫຼື 250 mg" required'))}${cell('ວິທີໃຫ້ຢາ', pickText('route', ROUTES, i?.route, '-- ເລືອກ --'))}${cell('ຄວາມຖີ່', input('times', i?.times, 'maxlength="200" placeholder="ເຊັ່ນ 2 ຄັ້ງ/ມື້" list="freqs" required'))}
     ${cell('ວັນເລີ່ມ', input('start_date', i ? i.start_date : when(Date.now()), 'type="date"'))}${cell('ວັນຢຸດຢາ', input('end_date', i?.end_date, 'type="date"'))}<div class="pair">${cell('ຈຳນວນຈ່າຍ', input('qty', i?.qty, 'type="number" min="0.001" step="any" required'))}${cell('ຫົວໜ່ວຍ', pickText('unit', UNITS, i?.unit, '-'))}</div>
     <p class="full left" aria-live="polite"></p>${cell('ເລກລັອດ (Lot)', input('lot_no', i?.lot_no, 'maxlength="80"'))}${cell('ວັນໝົດອາຍຸ', input('exp_date', i?.exp_date, 'type="date"'))}${cell('ຄຳແນະນຳ ແລະ ອາການທີ່ຕ້ອງລະວັງ', input('advice', i?.advice, 'maxlength="2000" placeholder="ເຊັ່ນ ໃຫ້ຫຼັງອາຫານ, ຖ້າຮາກໃຫ້ຢຸດ ແລະ ໂທຫາ"'), 'full')}</fieldset>`;
@@ -822,7 +842,7 @@ document.addEventListener('click', async e => {
   else if (act === 'sec') { sec = id; draw(); }
   else if (act === 'open-patient') { openId = id; draw(); scrollTo(0, 0); }
   else if (act === 'back') { openId = ''; draw(); scrollTo(0, 0); }
-  else if (act === 'add-row') { $('rows').querySelector('.note')?.remove(); $('rows').insertAdjacentHTML('beforeend', medRow()); const row = $('rows').lastElementChild, start = row.querySelector('[name=start_date]'); if (start) { start.value = b.form.elements.visit_at.value.slice(0, 10); row.querySelector('select').focus(); } }
+  else if (act === 'add-row') { $('rows').querySelector('.note')?.remove(); $('rows').insertAdjacentHTML('beforeend', medRow()); const row = $('rows').lastElementChild, start = row.querySelector('[name=start_date]'); if (start) { start.value = b.form.elements.visit_at.value.slice(0, 10); row.querySelector('.medbox').focus(); } }
   else if (act === 'rm-row') { b.closest('.rx').remove(); showLeft(); }
   else if (act === 'edit-place') { showPlace(b.form, true); b.form.elements.village.focus(); }
   else if (act === 'new-owner') {
@@ -851,20 +871,24 @@ document.addEventListener('click', async e => {
   else if (verb === 'edit') EDIT[what](id, kind);
   else if (verb === 'del') openForm('ຢືນຢັນການລົບ', `<p>${DEL[what][0]}</p>`, () => DEL[what][1](id), { size: 'sm', tone: 'danger', ok: 'ລົບ' });
 });
-document.addEventListener('input', e => { if (e.target.id === 'kind') setKind(e.target.value, true); });
-document.addEventListener('focusin', e => { if (e.target.id === 'kind') showKinds(true); });
-document.addEventListener('focusout', e => { if (e.target.id === 'kind' && $('kinds')) showKinds(false); });
-document.addEventListener('mousedown', e => { if (e.target.closest('#kinds')) e.preventDefault(); else if (e.target.id === 'kind') showKinds(true); });
-document.addEventListener('click', e => { const li = e.target.closest('#kinds [role=option]'); if (li) setKind(li.textContent, false); });
+/* ຊ່ອງທີ່ພິມແລ້ວມີລາຍຊື່ໃຫ້ເລືອກ: ປະເພດສັດ ແລະ ຢາ */
+const comboOf = t => t.id === 'kind' && $('kinds') ? { list: $('kinds'), type: () => setKind(t.value, true), show: on => showKinds(on), pick: li => setKind(li.textContent, false), leave: () => showKinds(false), clear: () => setKind('', false) }
+  : t.classList?.contains('medbox') ? { list: t.nextElementSibling, type: () => showMeds(t, true), show: on => showMeds(t, on), pick: li => setMed(t, li.dataset.med), leave: () => leaveMed(t) } : null;
+const PICKABLE = '[role=option]:not([aria-disabled])';
+document.addEventListener('input', e => comboOf(e.target)?.type());
+document.addEventListener('focusin', e => { const c = comboOf(e.target); if (!c) return; if (e.target.classList.contains('medbox')) e.target.select(); c.show(true); });
+document.addEventListener('focusout', e => { if (e.target.isConnected) comboOf(e.target)?.leave(); });
+document.addEventListener('mousedown', e => { if (e.target.closest('.combo ul')) e.preventDefault(); else { const c = comboOf(e.target); if (c?.list.hidden) c.show(true); } });
+document.addEventListener('click', e => { const li = e.target.closest('.combo ' + PICKABLE); if (li) comboOf(li.closest('.combo').querySelector('input')).pick(li); });
 document.addEventListener('keydown', e => {
-  if (e.target.id !== 'kind' || e.isComposing) return;
-  const all = [...$('kinds').querySelectorAll('[role=option]')], at = all.findIndex(x => x.getAttribute('aria-selected') === 'true');
+  const c = comboOf(e.target); if (!c || e.isComposing) return;
+  const all = [...c.list.querySelectorAll(PICKABLE)], at = all.findIndex(x => x.getAttribute('aria-selected') === 'true');
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault(); if ($('kinds').hidden) return showKinds(true); if (!all.length) return;
+    e.preventDefault(); if (c.list.hidden) return c.show(true); if (!all.length) return;
     const next = e.key === 'ArrowDown' ? (at + 1) % all.length : at < 1 ? all.length - 1 : at - 1;
-    all.forEach((x, i) => x.setAttribute('aria-selected', i === next)); all[next].scrollIntoView({ block: 'nearest' }); e.target.setAttribute('aria-activedescendant', 'kind' + next);
-  } else if (e.key === 'Enter' && !$('kinds').hidden && all.length) { e.preventDefault(); setKind((all[at] || all[0]).textContent, false); }
-  else if (e.key === 'Escape') { if ($('kinds').hidden) setKind('', false); else showKinds(false); }
+    all.forEach((x, i) => x.setAttribute('aria-selected', i === next)); all[next].scrollIntoView({ block: 'nearest' }); e.target.setAttribute('aria-activedescendant', all[next].id);
+  } else if (e.key === 'Enter' && !c.list.hidden) { if (all.length) { e.preventDefault(); c.pick(all[at] || all[0]); } else if (!c.clear) e.preventDefault(); }
+  else if (e.key === 'Escape') { if (!c.list.hidden) { e.preventDefault(); c.leave(); } else c.clear?.(); }
 });
 /* ພິມວັນທີດ້ວຍແປ້ນພິມ: ລໍໃຫ້ຢຸດພິມກ່ອນຈຶ່ງແຕ້ມໜ້າໃໝ່, ບໍ່ດັ່ງນັ້ນເຄີເຊີຈະກັບໄປຕົ້ນຊ່ອງທຸກຕົວເລກ. */
 let redrawing = false, dateKey = 0, dateTimer = 0, typedDates = new Set();
