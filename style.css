@@ -373,3 +373,8 @@ body:has(.login) :is(#head,#foot){display:none}
 .auth details p{padding:12px 16px;border-radius:12px;background:#f7f8fc}
 .auth details+.hint,.auth form+.hint{margin-top:16px}
 @media(max-width:900px){.login{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.login .brand{padding:16px 20px}.login .tiles,.login .motto{display:none}.login .name b{font-size:16px}.login .name small{font-size:12px}.auth{margin:0 auto;padding-top:28px}.auth .seg{margin-bottom:28px}}
+/* ເລືອກຊ່ວງວັນທີ ໃນໜ້າ ລາຍຮັບ-ລາຍຈ່າຍ */
+.dash .card.range{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:12px 16px;margin-bottom:16px}
+.range .quick button[aria-pressed=true]{background:#5d5fef;border-color:#5d5fef;color:#fff}
+.range .dates{display:flex;flex-wrap:wrap;gap:10px 16px}.range label{display:flex;align-items:center;gap:8px;font-weight:500;white-space:nowrap}.range label input{width:auto;margin:0}
+@media(max-width:640px){.range .quick,.range .dates{width:100%}.range .quick button{flex:1 1 40%}.range label{width:100%}.range label input{flex:1}.range label{display:grid;grid-template-columns:72px 1fr}}
