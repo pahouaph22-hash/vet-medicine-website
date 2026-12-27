@@ -321,6 +321,8 @@ function formAnswers(n) {
     textList([['ອາການທີ່ເຈົ້າຂອງແຈ້ງ', d.symptoms], ['ເປັນມາແລ້ວ', d.duration], ...visitNotes(d), ['ການແພ້ຢາ', d.allergies || 'ບໍ່ຮູ້'], ['ຢາທີ່ກຳລັງໃຊ້', d.current_meds], ['ປະຫວັດພະຍາດເກົ່າ', d.history]]);
 }
 function linkCard() {
+  /* ລະຫັດຂອງຮ້ານຕົວຢ່າງເປີດເຜີຍ: ໃຜກໍ່ອ່ານຄຳຕອບຂອງລູກຄ້າໄດ້, ແລະ ແບບຟອມຂອງຮ້ານແທ້ບໍ່ຂຶ້ນຢູ່ນີ້ */
+  if (user.email === DEMO.email) return '<p class="note">ທ່ານຢູ່ໃນ <b>ຮ້ານຕົວຢ່າງ</b>. ແບບຟອມຂອງລູກຄ້າແທ້ ຂຶ້ນຢູ່ໃນຮ້ານຂອງທ່ານເທົ່ານັ້ນ: ເປີດ "ບັນຊີຮ້ານ", ກົດ "ອອກຈາກລະບົບ" ແລ້ວເຂົ້າດ້ວຍບັນຊີຂອງຮ້ານ.</p>';
   if (!db.shop.intake_code) return card(`<div class="linkbox"><div><h3>ລິ້ງແບບຟອມຂອງຮ້ານ ຍັງປິດຢູ່</h3><p class="hint">${isOwner() ? 'ເປີດແລ້ວສົ່ງລິ້ງໃຫ້ລູກຄ້າຕື່ມປະຫວັດສັດເອງ. ລູກຄ້າບໍ່ຕ້ອງມີບັນຊີ.' : 'ໃຫ້ເຈົ້າຂອງຮ້ານເປັນຜູ້ເປີດລິ້ງ.'}</p></div>${isOwner() ? btn('form-on', '', 'ເປີດລິ້ງ', 'main primary') : ''}</div>`);
   return card(`<div class="linkbox"><div><h3>ລິ້ງສຳລັບສົ່ງໃຫ້ລູກຄ້າ</h3><a class="url" href="${esc(formLink())}" target="_blank" rel="noopener">${esc(formLink())}</a><p class="hint">ໃຊ້ລິ້ງດຽວນີ້ກັບລູກຄ້າທຸກຄົນ. ຄຳຕອບຈະຂຶ້ນຢູ່ລຸ່ມນີ້ເອງ.</p></div><div class="tools tight">${btn('form-copy', '', icon('copy') + 'ສຳເນົາລິ້ງ', 'main primary')}${isOwner() ? btn('form-renew', '', 'ປ່ຽນລິ້ງໃໝ່') + btn('form-off', '', 'ປິດລິ້ງ', 'bad') : ''}</div></div>`);
 }
@@ -908,7 +910,7 @@ function draw(animate = true) {
   if (db?.shop && TAB_NEED[tab] && !may(TAB_NEED[tab])) tab = 'dash';
   const now = page(), link = (p, t, cls = '') => `<a href="#${p}" class="${cls}"${p === now ? ' aria-current="page"' : ''}>${t}</a>`;
   document.title = info.name;
-  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)} <em>ຫຼ້າມົວ ຕົ່ງເຊັ່ງ</em></b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? db.shop ? isDemo() ? '' : link('manage', 'ລະບົບຈັດການ') + link('account', isOwner() ? 'ບັນຊີຮ້ານ' : 'ບັນຊີຂອງຂ້ອຍ') : '' : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${db?.shop ? `<span class="ready me">${icon('user')}${esc(isDemo() ? db.shop.name : db.me.name)}</span>` : ''}${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
+  $('head').innerHTML = `<a class="name" href="#manage">${icon('staff-snake')}<span><b>${esc(info.name)} <em>ຫຼ້າມົວ ຕົ່ງເຊັ່ງ</em></b><small>Veterinary & Pharmacy Management System</small></span></a><div>${db ? db.shop ? isDemo() ? '' : link('manage', 'ລະບົບຈັດການ') + link('account', isOwner() ? 'ບັນຊີຮ້ານ' : 'ບັນຊີຂອງຂ້ອຍ') : '' : link('login', 'ເຂົ້າລະບົບ') + link('register', 'ລົງທະບຽນ', 'main')}</div>${db?.shop ? `<span class="ready me">${icon('user')}<span><b>${esc(db.shop.name)}</b>${isDemo() ? '' : ` · ${esc(db.me.name)}`}</span></span>` : ''}${now === 'manage' ? `<span class="ready">${icon('circle')}ລະບົບພ້ອມໃຊ້ງານ</span>` : ''}`;
   $('view').innerHTML = PAGES[now](); gate($('view')); fillShots($('view'));
   $('foot').textContent = `${info.name} | Veterinary Management System${info.phone ? ' · ໂທ ' + info.phone : ''}`;
   if (isDemo()) $('foot').insertAdjacentHTML('beforeend', '<br>ຮ້ານຕົວຢ່າງ: ທຸກຄົນທີ່ມີລິ້ງເຫັນ ແລະ ແກ້ໄດ້, ຢ່າໃສ່ຂໍ້ມູນລູກຄ້າແທ້. <a href="#login">ເຂົ້າຮ້ານຂອງຂ້ອຍ</a>');
