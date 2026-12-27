@@ -10,7 +10,7 @@ const when = (t, full) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Vie
 const sb = window.supabase.createClient(window.APP_CONFIG.url, window.APP_CONFIG.key);
 
 let user = null, info = { name: 'ລະບົບຄຸ້ມຄອງຂໍ້ມູນຢາ ແລະ ການປິ່ນປົວສັດ', phone: '' };
-let db = null, tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null, cashWeek = [], logs = null, logMore = false;
+let db = null, tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null, cashBars = [], logs = null, logMore = false;
 
 function toast(msg, ms = 3500) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms); }
 function explain(e) {
@@ -274,6 +274,7 @@ function patientPage(p) {
 const CASH = { in: 'ລາຍຮັບອື່ນ', out: 'ລາຍຈ່າຍ' }, IN_COLOR = '#00b887', OUT_COLOR = '#f64e60';
 const receiptTotal = b => receiptLines(b).reduce((t, l) => t + lineSum(l.qty, l.price), 0) + b.receipt.fees.reduce((t, f) => t + f.amount, 0) - b.receipt.discount;
 const signed = n => (n > 0 ? '+' : '') + money(n);
+const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const dmy = d => d.split('-').reverse().join('/');
 function cashDays() {
   const days = {}, at = d => days[d] ||= { in: 0, out: 0, bills: [], waiting: [], cash: [] };
@@ -281,13 +282,21 @@ function cashDays() {
   db.cash.forEach(c => { const d = at(c.day); d[c.kind] += c.amount; d.cash.push(c); });
   return days;
 }
-const NO_CASH = { in: 0, out: 0, bills: [], waiting: [], cash: [] }, dayName = day => day === db.today ? 'ມື້ນີ້' : dmy(day);
+const NO_CASH = { in: 0, out: 0, bills: [], waiting: [], cash: [] }, dayName = day => day === db.today ? 'ມື້ນີ້' : day === addDays(db.today, -1) ? 'ມື້ກ່ອນ' : dmy(day);
+/* ຊ່ວງວັນທີຂອງໜ້າ ລາຍຮັບ-ລາຍຈ່າຍ: filters.cf ຫາ filters.ct. ບໍ່ໄດ້ເລືອກ = ມື້ນີ້ */
+function cashRange() {
+  const to = (tab === 'cash' && filters.ct) || db.today, from = (tab === 'cash' && filters.cf) || to, one = from === to;
+  const days = cashDays(), keys = Object.keys(days).filter(k => k >= from && k <= to).sort().reverse(), d = { in: 0, out: 0, bills: [], waiting: [], cash: [] };
+  keys.forEach(k => { d.in += days[k].in; d.out += days[k].out; ['bills', 'waiting', 'cash'].forEach(x => d[x].push(...days[k][x])); });
+  return { from, to, one, days, keys, d, title: one ? dayName(to) : `${dmy(from)} - ${dmy(to)}`, list: kind => keys.flatMap(k => cashList(days[k], kind, one ? '' : dmy(k) + ' · ')) };
+}
+const cashPresets = () => [['ມື້ນີ້', db.today, db.today], ['ມື້ກ່ອນ', addDays(db.today, -1), addDays(db.today, -1)], ['7 ມື້ຫຼ້າສຸດ', addDays(db.today, -6), db.today], ['ເດືອນນີ້', db.today.slice(0, 8) + '01', db.today]];
 const cashAdd = () => btn('edit-cash', '', icon('plus') + 'ບັນທຶກລາຍຈ່າຍ', 'main danger', 'out') + btn('edit-cash', '', icon('plus') + 'ລາຍຮັບອື່ນ', 'main success', 'in');
-/* ລາຍການຂອງມື້ໜຶ່ງ. kind: 'in', 'out' ຫຼື ຫວ່າງ = ທັງໝົດ */
-function cashList(d, kind) {
-  const billLine = (b, end) => `<li><span>${esc(b.owner_name)}<small>${esc(b.code)} · ${esc(by(db.patients, b.patient_id)?.name || nm(db.animals, b.animal_id))}</small></span>${end}</li>`;
+/* ລາຍການຂອງມື້ໜຶ່ງ. kind: 'in', 'out' ຫຼື ຫວ່າງ = ທັງໝົດ. date: ວັນທີທີ່ຂຽນນຳໜ້າ ເມື່ອເບິ່ງຫຼາຍມື້ */
+function cashList(d, kind, date = '') {
+  const billLine = (b, end) => `<li><span>${esc(b.owner_name)}<small>${date}${esc(b.code)} · ${esc(by(db.patients, b.patient_id)?.name || nm(db.animals, b.animal_id))}</small></span>${end}</li>`;
   return [...(kind === 'out' ? [] : d.waiting).map(b => billLine(b, tag('a', 'ຍັງບໍ່ນັບ') + btn('print-bill', b.id, 'ອອກໃບບິນ', 'line'))), ...(kind === 'out' ? [] : d.bills).map(([b, total]) => billLine(b, `<b class="nw plus">${signed(total)}</b>`)),
-    ...d.cash.filter(c => eq(kind, c.kind)).map(c => `<li><span>${esc(c.name)}<small>${esc(c.note || CASH[c.kind])}</small></span><b class="nw ${c.kind === 'in' ? 'plus' : 'minus'}">${signed(c.kind === 'in' ? c.amount : -c.amount)}</b><span class="nw">${editDel('cash', c.id, c.kind)}</span></li>`)];
+    ...d.cash.filter(c => eq(kind, c.kind)).map(c => `<li><span>${esc(c.name)}<small>${date}${esc(c.note || CASH[c.kind])}</small></span><b class="nw ${c.kind === 'in' ? 'plus' : 'minus'}">${signed(c.kind === 'in' ? c.amount : -c.amount)}</b><span class="nw">${editDel('cash', c.id, c.kind)}</span></li>`)];
 }
 /* ປຸ່ມໃສທັບກ່ອງຕົວເລກ: ກົດບ່ອນໃດຂອງກ່ອງກໍ່ໄດ້ */
 const cover = (id, label) => `<button type="button" class="cover" data-act="kpi" data-id="${id}" aria-haspopup="dialog" aria-label="ເບິ່ງລາຍລະອຽດ: ${esc(label)}"></button>`;
@@ -298,18 +307,24 @@ function cashTiles(d, title) {
 /* ໃນ Dashboard ສະແດງແຕ່ຍອດມື້ນີ້. ລາຍລະອຽດຢູ່ເມນູ ລາຍຮັບ-ລາຍຈ່າຍ. */
 const cashToday = () => `<section class="cash" aria-labelledby="cashhead"><div class="top"><h3 id="cashhead">ການເງິນມື້ນີ້ (ກີບ)</h3><div class="tools tight">${cashAdd()}<button type="button" data-tab="cash">ເບິ່ງລາຍລະອຽດ</button></div></div>${cashTiles(cashDays()[db.today] || NO_CASH, 'ມື້ນີ້')}</section>`;
 function cashPage() {
-  const days = cashDays(), none = NO_CASH, day = filters.cd || db.today, d = days[day] || none, title = dayName(day);
-  const week = cashWeek = [6, 5, 4, 3, 2, 1, 0].map(k => { const key = new Date(Date.parse(day) - k * 864e5).toISOString().slice(0, 10); return { name: dmy(key).slice(0, 5), in: (days[key] || none).in, out: (days[key] || none).out }; });
-  const month = Object.keys(days).filter(k => k.slice(0, 7) === day.slice(0, 7)).sort().reverse(), rows = month.filter(k => days[k].bills.length || days[k].cash.length), sum = k => rows.reduce((t, x) => t + days[x][k], 0), waiting = month.reduce((t, k) => t + days[k].waiting.length, 0);
+  const { from, to, one, days, keys, d, title, list: lines } = cashRange(), list = lines(), at = k => days[k] || NO_CASH;
+  /* ກຣາຟ: ມື້ດຽວ = 7 ມື້ຮອດມື້ນັ້ນ, ບໍ່ເກີນ 31 ມື້ = ແຕ່ລະມື້, ຍາວກວ່ານັ້ນ = ແຕ່ລະເດືອນ */
+  const start = one ? addDays(to, -6) : from, count = Math.round((Date.parse(to) - Date.parse(start)) / 864e5) + 1, daily = count <= 31, groups = {};
+  if (daily) for (let i = 0; i < count; i++) { const k = addDays(start, i); groups[dmy(k).slice(0, 5)] = { in: at(k).in, out: at(k).out }; }
+  else keys.slice().reverse().forEach(k => { const g = groups[dmy(k).slice(3)] ||= { in: 0, out: 0 }; g.in += days[k].in; g.out += days[k].out; });
+  const bars = cashBars = Object.entries(groups).map(([name, g]) => ({ name, ...g }));
+  /* ຕາຕະລາງ: ມື້ດຽວ = ທັງເດືອນຂອງມື້ນັ້ນ, ຊ່ວງ = ແຕ່ລະມື້ໃນຊ່ວງ */
+  const span = one ? Object.keys(days).filter(k => k.slice(0, 7) === to.slice(0, 7)).sort().reverse() : keys, rows = span.filter(k => days[k].bills.length || days[k].cash.length), sum = k => rows.reduce((t, x) => t + days[x][k], 0), waiting = span.reduce((t, k) => t + days[k].waiting.length, 0);
   const net = n => `<b class="nw ${n < 0 ? 'minus' : ''}">${money(n)}</b>`;
-  const list = cashList(d);
-  return `<div class="dash cash"><div class="top"><div><h2>ລາຍຮັບ-ລາຍຈ່າຍ</h2><p class="hint">ວັນທີ ${dmy(day)} · ໜ່ວຍເປັນກີບ</p></div>
-      <div class="tools tight"><input type="date" data-f="cd" value="${esc(day)}" max="${esc(db.today)}" aria-label="ເລືອກວັນທີ">${cashAdd()}</div></div>
+  return `<div class="dash cash"><div class="top"><div><h2>ລາຍຮັບ-ລາຍຈ່າຍ</h2><p class="hint">${one ? `ວັນທີ ${dmy(to)}` : `ຈາກວັນທີ ${dmy(from)} ຫາ ${dmy(to)}`} · ໜ່ວຍເປັນກີບ</p></div>
+      <div class="tools tight">${cashAdd()}</div></div>
+    <div class="card range"><div class="quick">${cashPresets().map(([name, f, t]) => `<button type="button" data-act="cash-range" data-id="${f}" data-kind="${t}" aria-pressed="${f === from && t === to}">${name}</button>`).join('')}</div>
+      <div class="dates"><label>ຈາກວັນທີ <input type="date" data-f="cf" value="${esc(from)}" min="2000-01-01" max="${esc(db.today)}"></label><label>ຫາວັນທີ <input type="date" data-f="ct" value="${esc(to)}" min="2000-01-01" max="${esc(db.today)}"></label></div></div>
     ${cashTiles(d, title)}
-    <div class="cols75"><section class="card"><h3>ລາຍຮັບ ແລະ ລາຍຈ່າຍ 7 ມື້</h3><p class="hint">ຮອດວັນທີ ${dmy(day)}</p><ul class="keys row"><li><i style="background:${IN_COLOR}"></i><span>ລາຍຮັບ</span><b>${money(week.reduce((t, w) => t + w.in, 0))}</b></li><li><i style="background:${OUT_COLOR}"></i><span>ລາຍຈ່າຍ</span><b>${money(week.reduce((t, w) => t + w.out, 0))}</b></li></ul>
-      ${week.some(w => w.in || w.out) ? `<div class="plot"><canvas id="chartCash" role="img" aria-label="${esc(week.map(w => `${w.name}: ລາຍຮັບ ${w.in}, ລາຍຈ່າຍ ${w.out}`).join('; '))}"></canvas></div>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>'}</section>
+    <div class="cols75"><section class="card"><h3>ລາຍຮັບ ແລະ ລາຍຈ່າຍ ${one ? '7 ມື້' : daily ? 'ແຕ່ລະມື້' : 'ແຕ່ລະເດືອນ'}</h3><p class="hint">${one ? `ຮອດວັນທີ ${dmy(to)}` : title}</p><ul class="keys row"><li><i style="background:${IN_COLOR}"></i><span>ລາຍຮັບ</span><b>${money(bars.reduce((t, w) => t + w.in, 0))}</b></li><li><i style="background:${OUT_COLOR}"></i><span>ລາຍຈ່າຍ</span><b>${money(bars.reduce((t, w) => t + w.out, 0))}</b></li></ul>
+      ${bars.some(w => w.in || w.out) ? `<div class="plot"><canvas id="chartCash" role="img" aria-label="${esc(bars.map(w => `${w.name}: ລາຍຮັບ ${w.in}, ລາຍຈ່າຍ ${w.out}`).join('; '))}"></canvas></div>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>'}</section>
       <section class="card"><h3>ລາຍການ ${title}</h3><p class="hint">${d.waiting.length ? `${d.waiting.length} ບັດຍັງບໍ່ໄດ້ອອກໃບບິນ` : 'ໃບບິນ ແລະ ລາຍການທີ່ບັນທຶກເອງ'}</p>${list.length ? `<ul class="feed scroll" tabindex="0" aria-label="ລາຍການ ${title}">${list.join('')}</ul>` : '<div class="none">ຍັງບໍ່ມີລາຍການ</div>'}</section></div>
-    <section class="card"><h3>ແຕ່ລະມື້ໃນເດືອນ ${dmy(day).slice(3)}</h3><p class="hint">ກົດວັນທີເພື່ອເບິ່ງລາຍການຂອງມື້ນັ້ນ${waiting ? ` · ${waiting} ບັດໃນເດືອນນີ້ຍັງບໍ່ໄດ້ອອກໃບບິນ, ຍັງບໍ່ນັບເປັນລາຍຮັບ` : ''}</p>${table([['ວັນທີ'], ['ລາຍຮັບ', 'n'], ['ລາຍຈ່າຍ', 'n'], ['ຍອດເຫຼືອ', 'n']], [...rows.map(k => [btn('cash-day', k, dmy(k), 'line'), money(days[k].in), money(days[k].out), net(days[k].in - days[k].out)]), ...(rows.length ? [['<b>ລວມທັງເດືອນ</b>', `<b>${money(sum('in'))}</b>`, `<b>${money(sum('out'))}</b>`, net(sum('in') - sum('out'))]] : [])], 'ເດືອນນີ້ຍັງບໍ່ມີລາຍຮັບ-ລາຍຈ່າຍ')}</section></div>`;
+    <section class="card"><h3>${one ? `ແຕ່ລະມື້ໃນເດືອນ ${dmy(to).slice(3)}` : `ແຕ່ລະມື້ ${title}`}</h3><p class="hint">ກົດວັນທີເພື່ອເບິ່ງລາຍການຂອງມື້ນັ້ນ${waiting ? ` · ${waiting} ບັດໃນ${one ? 'ເດືອນ' : 'ຊ່ວງ'}ນີ້ຍັງບໍ່ໄດ້ອອກໃບບິນ, ຍັງບໍ່ນັບເປັນລາຍຮັບ` : ''}</p>${table([['ວັນທີ'], ['ລາຍຮັບ', 'n'], ['ລາຍຈ່າຍ', 'n'], ['ຍອດເຫຼືອ', 'n']], [...rows.map(k => [btn('cash-day', k, dmy(k), 'line'), money(days[k].in), money(days[k].out), net(days[k].in - days[k].out)]), ...(rows.length ? [[`<b>ລວມທັງ${one ? 'ເດືອນ' : 'ໝົດ'}</b>`, `<b>${money(sum('in'))}</b>`, `<b>${money(sum('out'))}</b>`, net(sum('in') - sum('out'))]] : [])], `${one ? 'ເດືອນ' : 'ຊ່ວງ'}ນີ້ຍັງບໍ່ມີລາຍຮັບ-ລາຍຈ່າຍ`)}</section></div>`;
 }
 const dashMeds = () => db.medicines.filter(m => m.active && eq(filters.dc, m.category_id) && eq(filters.dt, m.type_id));
 const MED_KPI = { all: ['ຢາທັງໝົດ', 'primary', 'pills'], g: ['ຢາຍັງພຽງພໍ', 'success', 'circle-check'], a: ['ຢາໃກ້ໝົດ', 'warning', 'triangle-exclamation'], r: ['ຢາໝົດແລ້ວ', 'danger', 'circle-xmark'] };
@@ -320,10 +335,10 @@ function viewKpi(id) {
     const only = [filters.dc, filters.dt].filter(Boolean).map(x => nm(db.options, x)).join(', ');
     return openForm(`${name}: ${rows.length} ລາຍການ`, (only ? `<p class="hint">ສະເພາະ: ${esc(only)}</p>` : '') + table([['ຊື່ຢາ'], ['ໝວດໝູ່'], ['ລາຄາ (ກີບ)', 'n'], ['ຈຳນວນ', 'n'], ['ສະຖານະ'], ['ວັນໝົດອາຍຸ'], ['', 'act']], rows.map(m => [`<span><b>${esc(medName(m))}</b><small>${esc(m.code)}</small></span>`, esc(nm(db.options, m.category_id)), money(m.price), `<b>${esc(m.qty)}</b>`, badge(TONE[level(m)], LEVEL[level(m)]), `<span class="nw">${esc(m.exp_date || '-')}</span>`, btn('open-same', m.id, 'ປັບຈຳນວນ', 'line')]), 'ບໍ່ມີຢາໃນກຸ່ມນີ້'), null, { size: 'xl', tone, icon: ic });
   }
-  const day = (tab === 'cash' && filters.cd) || db.today, d = cashDays()[day] || NO_CASH, list = cashList(d, id === 'net' ? '' : id);
+  const { d, title, list: lines } = cashRange(), list = lines(id === 'net' ? '' : id);
   const [name, tone, ic] = { in: ['ລາຍຮັບ', 'success', 'arrow-trend-up'], out: ['ລາຍຈ່າຍ', 'danger', 'arrow-trend-down'], net: ['ຍອດເຫຼືອ', 'primary', 'wallet'] }[id];
   const line = (text, n) => `<p class="due ${n < 0 ? 'neg' : ''}">${text} <b>${money(n)} ກີບ</b></p>`;
-  openForm(`${name} ${dayName(day)}`, `${id !== 'out' && d.waiting.length ? `<p class="note">${d.waiting.length} ບັດຍັງບໍ່ໄດ້ອອກໃບບິນ, ຍັງບໍ່ນັບເປັນລາຍຮັບ.</p>` : ''}${list.length ? `<ul class="feed">${list.join('')}</ul>` : '<div class="none">ຍັງບໍ່ມີລາຍການ</div>'}${id === 'net' ? `<p class="hint end">ລາຍຮັບ ${money(d.in)} − ລາຍຈ່າຍ ${money(d.out)}</p>` : ''}${id === 'out' ? line('ລວມລາຍຈ່າຍ', -d.out) : line(id === 'in' ? 'ລວມລາຍຮັບ' : 'ຍອດເຫຼືອ', id === 'in' ? d.in : d.in - d.out)}`, null, { tone, icon: ic, size: 'md' });
+  openForm(`${name} ${title}`, `${id !== 'out' && d.waiting.length ? `<p class="note">${d.waiting.length} ບັດຍັງບໍ່ໄດ້ອອກໃບບິນ, ຍັງບໍ່ນັບເປັນລາຍຮັບ.</p>` : ''}${list.length ? `<ul class="feed">${list.join('')}</ul>` : '<div class="none">ຍັງບໍ່ມີລາຍການ</div>'}${id === 'net' ? `<p class="hint end">ລາຍຮັບ ${money(d.in)} − ລາຍຈ່າຍ ${money(d.out)}</p>` : ''}${id === 'out' ? line('ລວມລາຍຈ່າຍ', -d.out) : line(id === 'in' ? 'ລວມລາຍຮັບ' : 'ຍອດເຫຼືອ', id === 'in' ? d.in : d.in - d.out)}`, null, { tone, icon: ic, size: 'md' });
 }
 const VIEWS = {
   dash() {
@@ -607,7 +622,7 @@ const EDIT = {
     }
   },
   cash(id, kind) {
-    const c = by(db.cash, id) || { day: (tab === 'cash' && filters.cd) || db.today }, usual = kind === 'out' ? ['ຊື້ຢາເຂົ້າຮ້ານ', 'ຄ່າເຊົ່າ', 'ຄ່າໄຟຟ້າ', 'ຄ່ານ້ຳ', 'ເງິນເດືອນ', 'ຄ່າຂົນສົ່ງ'] : ['ຂາຍຢາໜ້າຮ້ານ', 'ຂາຍອຸປະກອນ'];
+    const c = by(db.cash, id) || { day: (tab === 'cash' && filters.ct) || db.today }, usual = kind === 'out' ? ['ຊື້ຢາເຂົ້າຮ້ານ', 'ຄ່າເຊົ່າ', 'ຄ່າໄຟຟ້າ', 'ຄ່ານ້ຳ', 'ເງິນເດືອນ', 'ຄ່າຂົນສົ່ງ'] : ['ຂາຍຢາໜ້າຮ້ານ', 'ຂາຍອຸປະກອນ'];
     openForm((id ? 'ແກ້ໄຂ' : 'ບັນທຶກ') + CASH[kind], `<div class="grid">${field('name', 'ລາຍການ', c.name, 'required maxlength="200" list="cashnames" autocomplete="off"', 'full')}${field('amount', 'ຈຳນວນເງິນ (ກີບ)', c.amount, 'type="number" min="1" max="1000000000000" step="any" required')}${field('day', 'ວັນທີ', c.day, `type="date" required max="${esc(db.today)}"`)}${field('note', 'ໝາຍເຫດ', c.note, 'maxlength="1000"', 'full')}</div>${kind === 'in' ? '<p class="hint">ບໍ່ຕ້ອງໃສ່ຍອດໃບບິນປິ່ນປົວບ່ອນນີ້: ລະບົບນັບໃຫ້ແລ້ວ.</p>' : ''}${datalist('cashnames', [...usual, ...db.cash.filter(x => x.kind === kind).map(x => x.name)])}`,
       fd => change(upsert('cash_entries', id, { kind, day: fd.get('day'), name: fd.get('name').trim(), amount: fd.get('amount'), note: fd.get('note').trim() })), { tone: kind === 'in' ? 'success' : 'danger', icon: 'wallet' });
   },
@@ -733,8 +748,8 @@ function paintCharts(animate) {
   const noGrid = { grid: { display: false }, border: { display: false } }, whole = { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e8edf3' }, border: { display: false } };
   const clean = { ...base, plugins: { legend: { display: false } } };
   if (tab === 'cash') {
-    const cashBar = (label, k, color) => ({ label, data: cashWeek.map(w => w[k]), backgroundColor: color, maxBarThickness: 22, borderRadius: 4 });
-    return add('chartCash', { type: 'bar', data: { labels: cashWeek.map(w => w.name), datasets: [cashBar('ລາຍຮັບ', 'in', IN_COLOR), cashBar('ລາຍຈ່າຍ', 'out', OUT_COLOR)] }, options: { ...clean, interaction: { mode: 'index', intersect: false }, scales: { x: noGrid, y: { ...whole, ticks: { precision: 0, callback: v => money(v) } } } } });
+    const cashBar = (label, k, color) => ({ label, data: cashBars.map(w => w[k]), backgroundColor: color, maxBarThickness: 22, borderRadius: 4 });
+    return add('chartCash', { type: 'bar', data: { labels: cashBars.map(w => w.name), datasets: [cashBar('ລາຍຮັບ', 'in', IN_COLOR), cashBar('ລາຍຈ່າຍ', 'out', OUT_COLOR)] }, options: { ...clean, interaction: { mode: 'index', intersect: false }, scales: { x: noGrid, y: { ...whole, ticks: { precision: 0, callback: v => money(v) } } } } });
   }
   const { st, months, cats } = dashData;
   add('chartVisits', { type: 'bar', data: { labels: months.map(m => m.name), datasets: st.map(s => ({ label: s.name, data: months.map(m => m.by[s.id] || 0), backgroundColor: s.color, maxBarThickness: 24, borderRadius: 4, borderColor: '#fff', borderWidth: { top: 2 }, borderSkipped: false })) }, options: { ...clean, interaction: { mode: 'index', intersect: false }, scales: { x: { ...noGrid, stacked: true }, y: { ...whole, stacked: true, suggestedMax: 4 } } } });
@@ -830,7 +845,8 @@ document.addEventListener('click', async e => {
   else if (act === 'more-logs') { b.disabled = true; loadLogs(true).catch(x => { b.disabled = false; toast(x.message); }); }
   else if (act === 'new-invite') change(sb.rpc('new_invite', { p_id: Number(id) })).then(() => toast('ອອກລະຫັດໃໝ່ແລ້ວ. ສົ່ງລິ້ງເຊີນໃຫ້ພະນັກງານ, ໃຫ້ລົງທະບຽນດ້ວຍອີເມວອື່ນ.', 7000)).catch(x => toast(x.message));
   else if (act === 'copy-invite') navigator.clipboard.writeText(joinLink(id)).then(() => toast('ສຳເນົາລິ້ງແລ້ວ. ວາງສົ່ງທາງ WhatsApp ຫຼື ແຊັດໄດ້ເລີຍ.')).catch(() => toast('ສຳເນົາບໍ່ໄດ້. ໃຫ້ບອກລະຫັດເຊີນແທນ.'));
-  else if (act === 'cash-day') { filters.cd = id; draw(false); scrollTo(0, 0); }
+  else if (act === 'cash-range') { filters.cf = id; filters.ct = kind; draw(false); document.querySelector('.range [aria-pressed=true]')?.focus(); }
+  else if (act === 'cash-day') { filters.cf = filters.ct = id; draw(false); scrollTo(0, 0); }
   else if (act === 'csv') csv(id);
   else if (verb === 'edit') EDIT[what](id, kind);
   else if (verb === 'del') openForm('ຢືນຢັນການລົບ', `<p>${DEL[what][0]}</p>`, () => DEL[what][1](id), { size: 'sm', tone: 'danger', ok: 'ລົບ' });
@@ -850,11 +866,29 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 'Enter' && !$('kinds').hidden && all.length) { e.preventDefault(); setKind((all[at] || all[0]).textContent, false); }
   else if (e.key === 'Escape') { if ($('kinds').hidden) setKind('', false); else showKinds(false); }
 });
+/* ພິມວັນທີດ້ວຍແປ້ນພິມ: ລໍໃຫ້ຢຸດພິມກ່ອນຈຶ່ງແຕ້ມໜ້າໃໝ່, ບໍ່ດັ່ງນັ້ນເຄີເຊີຈະກັບໄປຕົ້ນຊ່ອງທຸກຕົວເລກ. */
+let redrawing = false, dateKey = 0, dateTimer = 0, typedDates = new Set();
+document.addEventListener('keydown', e => { if (e.target.type === 'date') dateKey = Date.now(); }, true);
+function onDate(e) {
+  const t = e.target, k = t.dataset.f; if (!k || redrawing || (!typedDates.size && t.value && t.value === filters[k])) return;
+  clearTimeout(dateTimer); typedDates.add(t); if (t.value && t.value < '2000') return; // ປີຍັງພິມບໍ່ຄົບ
+  /* ພິມທັງສອງຊ່ອງຕິດກັນ: ໃຊ້ຄ່າຂອງທັງສອງ ແລ້ວແຕ້ມເທື່ອດຽວ */
+  const apply = () => { const all = [...typedDates].filter(x => x.isConnected); typedDates.clear(); all.slice(0, -1).forEach(setFilter); if (all.length) onFilter({ target: all.at(-1) }); };
+  if (Date.now() - dateKey > 1000) apply(); else dateTimer = setTimeout(apply, 900);
+}
+function setFilter(t) {
+  const k = t.dataset.f;
+  if (k === 'cf' || k === 'ct') {
+    /* ຖ້າ "ຈາກ" ຢູ່ຫຼັງ "ຫາ" ໃຫ້ອີກຊ່ອງຂະຫຍັບຕາມ. */
+    const v = !t.value || t.value > db.today ? db.today : t.value, { from, to } = cashRange();
+    filters.cf = k === 'cf' ? v : from < v ? from : v; filters.ct = k === 'ct' ? v : to > v ? to : v;
+  } else filters[k] = t.value;
+}
 function onFilter(e) {
-  const k = e.target.dataset.f; if (!k) return;
-  filters[k] = e.target.value; if (['lw', 'lt', 'ld'].includes(k)) logs = null; if (k === 'bp') filters.bd = ''; if (k === 'bp' || k === 'bd') filters.bv = '';
-  const pos = e.target.type === 'search' ? e.target.selectionStart : null; draw(false);
-  const again = document.querySelector(`[data-f="${k}"]`); again.focus(); if (pos !== null) again.setSelectionRange(pos, pos);
+  const k = e.target.dataset.f; if (!k || redrawing) return;
+  setFilter(e.target); if (['lw', 'lt', 'ld'].includes(k)) logs = null; if (k === 'bp') filters.bd = ''; if (k === 'bp' || k === 'bd') filters.bv = '';
+  const pos = e.target.type === 'search' ? e.target.selectionStart : null, at = document.activeElement?.dataset.f || k; redrawing = true; try { draw(false); } finally { redrawing = false; }
+  const again = document.querySelector(`[data-f="${at}"]`); again?.focus(); if (pos !== null) again.setSelectionRange(pos, pos);
 }
 document.addEventListener('input', e => { if (e.target.type === 'search' && !e.isComposing) onFilter(e); });
 document.addEventListener('compositionend', e => { if (e.target.type === 'search') onFilter(e); });
@@ -865,7 +899,7 @@ function fillOwner(form, o) {
 }
 const digitsOf = s => s.replace(/\D/g, '');
 document.addEventListener('change', e => {
-  const t = e.target, f = t.form?.elements; if (t.tagName === 'SELECT' || t.type === 'date') onFilter(e);
+  const t = e.target, f = t.form?.elements; if (t.tagName === 'SELECT') onFilter(e); else if (t.type === 'date') onDate(e);
   if (t.name === 'province') f.district_id.innerHTML = distOpts(t.value);
   else if (t.name === 'owner_name' && !f.owner_id.value) { const o = db.owners.find(x => ownerLabel(x) === t.value); if (o) fillOwner(t.form, o); }
   else if (t.name === 'phone' && f.owner_id && f.visit_at && !f.owner_id.value && digitsOf(t.value).length > 6) {
