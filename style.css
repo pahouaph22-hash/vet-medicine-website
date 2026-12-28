@@ -149,10 +149,8 @@ span.combo{display:block;margin-top:4px;font-weight:400}span.combo ul{max-height
 .visit summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 14px;cursor:pointer;list-style:none}
 .visit summary::before{content:"";width:8px;height:8px;border:solid var(--blue);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none}.visit[open] summary::before{transform:rotate(45deg)}
 .visit summary span:not(.badge){flex:1;min-width:120px;overflow-wrap:anywhere}.visit[open] summary{border-bottom:1px solid var(--line);background:var(--bg)}
-.vbody{padding:14px}.vbody section,.mbody>section:not(.block){margin-bottom:16px}.vbody h4,.mbody h4{margin:0 0 6px;font-size:15px;color:var(--blue)}
-.vbody section:has(>.say),.mbody>section:not(.block):has(>.say){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:0 20px}.vbody h4,.vbody .vitals,.vbody .wrap,.mbody h4,.mbody>section>.vitals,.mbody>section>.wrap{grid-column:1/-1}.vbody section>p{margin:0}
+.vbody{padding:16px}
 .vact{display:flex;align-items:center;justify-content:flex-end;gap:4px;color:var(--soft)}
-.vitals{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.vitals div{background:var(--fill);border-radius:6px;padding:6px 12px;font-size:14px}.vitals span{display:block;color:var(--soft)}.vitals b{font-size:18px}
 .plot.low{height:200px}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;margin:0 0 18px}
 .facts dt,.facts dd{display:inline;margin:0}.facts dt{font-weight:700}
@@ -224,7 +222,7 @@ label.file input{position:absolute;inset:0;width:100%;min-height:0;margin:0;padd
 /* ຮູບອາການ */
 .strip{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.strip:empty{display:none}.pic.shot{width:104px;height:104px;cursor:zoom-in}
 .pic.shot.lost{cursor:default}.pic.shot.lost img{display:none}.pic.shot.lost::after{content:"ໂຫຼດຮູບບໍ່ໄດ້";font-size:12px;padding:6px;text-align:center}
-.tile{position:relative}.tile .act{position:absolute;top:4px;right:4px}.shots>p:empty{display:none}.shots label.file{width:fit-content;margin-top:6px;display:flex}.shots label.file[hidden]{display:none}.vbody section>.strip,.mbody section>.strip{grid-column:1/-1}
+.tile{position:relative}.tile .act{position:absolute;top:4px;right:4px}.shots>p:empty{display:none}.shots label.file{width:fit-content;margin-top:6px;display:flex}.shots label.file[hidden]{display:none}
 #zoom{width:auto;max-width:calc(100vw - 24px);padding:12px;text-align:center}#zoom[open]{display:grid;gap:10px;justify-items:center}#zoom img{display:block;max-width:100%;max-height:calc(100dvh - 120px);border-radius:6px}
 
 /* ---------- ໃບບິນຂອງລູກຄ້າ ---------- */
@@ -407,3 +405,23 @@ body.intake{--ink:#2b3355;--soft:#5b617c;--blue:#4547d8;--bg:#f7f8fc}
 .intake form>.err{margin:0 0 12px;padding:12px 16px;border-radius:10px;background:#ffe2e8;color:#a3123a}
 .intake button.main{width:100%;min-height:54px;border-color:#4547d8;border-radius:12px;background:#4547d8;font-weight:700;font-size:18px}.intake form>.hint{margin-top:12px;text-align:center}
 .sent{padding:40px 24px;border:1px solid #e9ebf3;border-radius:14px;background:#fff;text-align:center}.sent p{font-size:17px}.sent button{min-height:48px;margin-top:8px}
+/* ---------- ລາຍລະອຽດການກວດແຕ່ລະຄັ້ງ (ປະຫວັດສັດ ແລະ ປ່ອງບັດປິ່ນປົວ) ---------- */
+.badge.state{--s:#64748b;background:color-mix(in srgb,var(--s) 16%,#fff);color:color-mix(in srgb,var(--s) 45%,#10183a);font-weight:600;white-space:nowrap}
+.badge.state::before{content:"";display:inline-block;width:8px;height:8px;margin-inline-end:7px;border-radius:50%;background:var(--s)}
+.visit{border-color:#e2e5f0;border-radius:14px;overflow:hidden}.visit[open]{box-shadow:0 4px 18px #1b256012}
+.visit summary{padding:14px 16px}.visit summary:focus-visible{outline-offset:-3px}.visit summary b{color:var(--navy)}
+.visit summary>span:not(.badge){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+.sheet{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:12px}
+.sides,.sides>div{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}.sides:empty{display:none}
+@container(min-width:820px){.sides:has(>:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sheet section{padding:16px;border:1px solid #e6e8f2;border-radius:12px;background:#fff}
+.sheet h4{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:16px;color:var(--h1)}.sheet h4 .dot{width:34px;height:34px;border-radius:10px;font-size:15px}.sheet h4 .ic{margin:0}
+.sheet section>:last-child,.sheet .says .say{margin-bottom:0}.sheet .say,.sheet .says{margin-bottom:14px}.sheet .say p{color:var(--navy)}
+.says{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px 20px}
+.quote{margin-bottom:14px;padding:12px 14px;border-radius:10px;background:var(--h2)}.quote b{font-size:14px;color:var(--h1)}.quote p{margin:2px 0 0;font-size:17px;font-weight:600;color:var(--navy);white-space:pre-line;overflow-wrap:anywhere}
+.signlist{display:flex;flex-wrap:wrap;gap:6px 8px;margin:6px 0 0;padding:0;list-style:none}.signlist li{padding:4px 12px;border:1px solid color-mix(in srgb,var(--h1) 28%,#fff);border-radius:20px;color:var(--navy);font-size:15px;overflow-wrap:anywhere}
+.notes,.vitals{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:0 0 14px}.notes{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.sheet .wrap+.says{margin-top:14px}
+.notes div,.vitals div{padding:10px 12px;border-radius:10px;background:var(--bg)}.notes dt,.vitals span{display:block;font-size:14px;color:var(--soft)}.notes dd{margin:0;font-weight:600;color:var(--navy);overflow-wrap:anywhere}
+.vitals div{background:var(--h2)}.vitals span,.vitals small{color:var(--ink)}.vitals b{font-size:22px;color:var(--h1)}.vitals small{display:inline;font-size:14px}
+.sheet .strip{margin:6px 0 0}.sheet .pic.shot{width:120px;height:120px;border-radius:12px}.vet{margin:0;color:var(--soft)}.vet .ic{margin-inline-end:8px}.vet b{color:var(--navy)}
+@media(max-width:640px){.vbody{padding:10px}.sheet section{padding:14px 12px}.notes,.vitals{grid-template-columns:repeat(2,minmax(0,1fr))}.visit summary>span:not(.badge){flex-basis:100%;order:1;-webkit-line-clamp:2}}
