@@ -1,0 +1,47 @@
+/* ການຕົກແຕ່ງວັນຄຣິສມາສ (ເບິ່ງ xmas.js). ທຸກຂໍ້ຂຶ້ນກັບ .xmas, ສະນັ້ນນອກລະດູບໍ່ມີຜົນຫຍັງ. */
+#xpaint{position:absolute}
+.xmas :is(.lights,.snow,.hat,.tree,.ice){pointer-events:none}
+.lights{position:absolute;inset:0 0 auto;height:66px;display:flex;overflow:hidden}
+.lights svg{flex:none;margin-inline-end:-1px}
+.pine{fill:none;stroke-linecap:butt}.pine.a{stroke:#0f5a35;stroke-width:13;stroke-dasharray:2 2.2}.pine.b{stroke:#2f9a5f;stroke-width:9;stroke-dasharray:1.4 3.4}.pine.c{stroke:#0c4629;stroke-width:4}
+.halo{opacity:.55}
+.snow{position:absolute;inset:0;overflow:hidden}
+.snow i{position:absolute;inset-block:0;width:var(--z)}
+.snow i::before{content:"";position:absolute;inset:auto 0 0;height:var(--z);border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff 35%,#ffffffb0 60%,#fff0 100%)}
+.snow i{transform:translateY(calc(var(--o)/18s*-100%))}
+.hat{position:absolute}
+
+/* ---- ໜ້າລ໋ອກອິນ ---- */
+.xmas .login .hero::before{background-image:linear-gradient(90deg,var(--sand) 0%,#e8deccd9 12%,#e8decc00 42%),linear-gradient(0deg,#3b2f1f99,#3b2f1f00 34%),linear-gradient(#e8c99a1f,#e8c99a1f),url(login-dog-xmas.jpg);background-position:0 0,0 0,0 0,50% 0}
+.login :is(.snow,.lights){z-index:-1}
+.login .name{position:relative}.login .name .hat{width:38px;left:9px;top:-15px;transform:rotate(-8deg)}
+.xmas .coin i{background:#8a5a0a}
+.xmas .coin b{background:radial-gradient(circle at 32% 26%,#ff9a94,#cf2029 48%,#7d0b12);box-shadow:inset 0 0 0 calc(var(--s)*.055) #f3c04b}
+.xmas .f2 .coin b{background:radial-gradient(circle at 32% 26%,#9fdcb0,#24905a 48%,#0b4a2b)}
+.xmas .capsule{background:linear-gradient(180deg,#fff0 0 12%,#ffffffc4 20% 27%,#fff0 38%,#0000 58%,#4b0a0a59 100%),repeating-linear-gradient(115deg,#d3222b 0 11px,#fff8ee 11px 22px)}
+.xmas .f4{display:none}
+.xmas .auth{position:relative}.ice{position:absolute;left:-5px;top:-13px;width:calc(100% + 10px);height:36px;filter:drop-shadow(0 3px 3px #5a48274d)}
+.motto .wish{display:block;font-size:30px;line-height:1.5;color:#fff}
+
+/* ---- ຫຼັງເຂົ້າລະບົບ ---- */
+.xmas #head{isolation:isolate;padding-top:52px}
+.xmas #head .snow{z-index:-1}
+.xmas body:has(#app) #head{background:linear-gradient(180deg,#dfeaf8,#fff 85%)}
+.xmas #head .lights{height:44px}.xmas #head .lights svg{height:46px;width:140px}
+.xmas #head .name{position:relative}#head .hat{width:36px;left:15px;top:calc(50% - 35px);transform:rotate(14deg)}
+.xmas #side{display:flex;flex-direction:column;justify-content:space-between}
+.tree{width:min(100% - 28px,190px);margin:12px auto 18px;position:sticky;bottom:18px}
+.dash .top .wish{margin:0;padding:8px 18px;border-radius:99px;background:linear-gradient(135deg,#c81e28,#8f0f18);color:#fff;font-weight:600;box-shadow:0 6px 16px #8f0f1840,inset 0 0 0 2px #f3c04b}
+@media(max-width:900px){.tree{display:none}.xmas .f1{left:4%;top:84px}.xmas .login .hero::before{background-image:linear-gradient(0deg,var(--sand),#e8decc00 45%),linear-gradient(#e8c99a1f,#e8c99a1f),url(login-dog-xmas.jpg);background-position:0 0,0 0,50% 0}}
+@media(max-width:640px){.dash .top .wish{width:100%;text-align:center;font-size:15px;padding-inline:12px}}
+@media print{.xmas :is(.lights,.snow,.hat,.tree,.ice,.wish){display:none!important}}
+
+@media(prefers-reduced-motion:no-preference){
+.snow i{animation:snowfall var(--w) linear infinite;animation-delay:calc(var(--clock,0s)*-1 - var(--o))}
+.halo{animation:twinkle 2.4s ease-in-out infinite;animation-delay:calc(var(--clock,0s)*-1)}
+.b1 .halo{animation-delay:calc(var(--clock,0s)*-1 - .8s)}.b2 .halo{animation-delay:calc(var(--clock,0s)*-1 - 1.6s)}
+.star{transform-box:fill-box;transform-origin:center;animation:star 3s ease-in-out infinite alternate;animation-delay:calc(var(--clock,0s)*-1)}
+}
+@keyframes snowfall{from{transform:translate(0,calc(-100% - 12px))}50%{transform:translate(var(--x),-50%)}to{transform:translate(0,12px)}}
+@keyframes twinkle{50%{opacity:1}}
+@keyframes star{from{transform:scale(.92) rotate(-6deg)}to{transform:scale(1.1) rotate(6deg)}}

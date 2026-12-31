@@ -1113,6 +1113,7 @@ function draw(animate = true) {
   $('view').innerHTML = PAGES[now](); gate($('view')); fillShots($('view'));
   $('foot').textContent = `${info.name} | Veterinary Management System${info.phone ? ' · ໂທ ' + info.phone : ''}`;
   if (isDemo()) $('foot').insertAdjacentHTML('beforeend', '<br>ຮ້ານຕົວຢ່າງ: ທຸກຄົນທີ່ມີລິ້ງເຫັນ ແລະ ແກ້ໄດ້, ຢ່າໃສ່ຂໍ້ມູນລູກຄ້າແທ້. <a href="#login">ເຂົ້າຮ້ານຂອງຂ້ອຍ</a>');
+  window.XMAS.paint();
   paintCharts(animate); // ວັດຂະໜາດກາຟກ່ອນ ແລ້ວຈຶ່ງເລີ່ມເຄື່ອນໄຫວ
   window.MOTION.enter({ page: now, tab, tabs: now === 'manage' ? myTabs().map(t => t[0]) : [], sub: now === 'manage' && tab === 'bill' ? sec + openId : '' });
 }
