@@ -425,3 +425,6 @@ body.intake{--ink:#2b3355;--soft:#5b617c;--blue:#4547d8;--bg:#f7f8fc}
 .vitals div{background:var(--h2)}.vitals span,.vitals small{color:var(--ink)}.vitals b{font-size:22px;color:var(--h1)}.vitals small{display:inline;font-size:14px}
 .sheet .strip{margin:6px 0 0}.sheet .pic.shot{width:120px;height:120px;border-radius:12px}.vet{margin:0;color:var(--soft)}.vet .ic{margin-inline-end:8px}.vet b{color:var(--navy)}
 @media(max-width:640px){.vbody{padding:10px}.sheet section{padding:14px 12px}.notes,.vitals{grid-template-columns:repeat(2,minmax(0,1fr))}.visit summary>span:not(.badge){flex-basis:100%;order:1;-webkit-line-clamp:2}}
+/* ຄົ້ນຫາປະຫວັດສັດຕາມວັນທີກວດ */
+.find+.range{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin-top:14px}.found{margin:12px 0 0}
+@media(max-width:640px){.find+.range .quick button{flex:1 1 0}}
