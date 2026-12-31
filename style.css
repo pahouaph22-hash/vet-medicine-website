@@ -345,38 +345,43 @@ input.codebox,.codebox input{text-transform:uppercase;letter-spacing:.12em}
 @media(max-width:640px){.staff fieldset{grid-template-columns:minmax(0,1fr)}.addstaff button{width:100%}}
 
 /* ---------- ໜ້າເຂົ້າລະບົບ ---------- */
-body:has(.login){--ink:#2b3355;--soft:#5b617c;background:#fff}
+body:has(.login){--ink:#2f3d33;--soft:#56645a;--leaf:#5b7259;--leaf2:#465c46;--cream:#fbf7ee;--sand:#e8decc;background:var(--cream)}
 body:has(.login) :is(#head,#foot){display:none}
-.login{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-.login .brand{display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:40px 48px;background:#efeffe;color:#151d48}
+.login{flex:1;display:flex;flex-direction:column}
 .login p{margin:0}
-.login .name{display:flex;align-items:center;gap:14px}
-.login .name>.ic{width:52px;height:52px;padding:11px;border-radius:14px;background:#5d5fef;color:#fff}
-.login .name b{display:block;font-size:19px;line-height:1.5}
-.login .name small{display:block;font-size:14px;color:#525876}
-.login .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:min(100%,460px);margin:0 auto}
-.login .tiles i{display:grid;place-items:center;aspect-ratio:1;border-radius:24px;background:var(--h1);color:#fff;font-size:clamp(32px,4vw,56px)}
-.login .tiles i:nth-child(even){background:#fff;color:var(--h1)}
-.login .motto{font-size:clamp(22px,2.2vw,30px);font-weight:700;line-height:1.6;text-wrap:balance}
-.auth{width:min(100%,472px);margin:auto;padding:40px 24px}
-.auth .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;margin-bottom:36px;border-radius:12px;background:#f1f1f8}
-.auth .seg a{display:grid;place-items:center;min-height:44px;padding:6px 4px;border-radius:9px;text-align:center;text-decoration:none;font-size:15px;color:var(--soft)}
-.auth .seg a:hover{color:#4547d8}
-.auth .seg a[aria-current=page]{background:#fff;color:#4547d8;font-weight:700;box-shadow:0 1px 4px #151d4826}
-.auth h1{font-size:30px;color:#151d48}
-.auth h1+.hint{margin:4px 0 28px}
-.auth input{min-height:50px;padding-inline:16px;border-color:#8d92ac;border-radius:12px}
-.auth input:focus-visible,.auth .pass button:focus-visible{outline:3px solid #b9bafa;outline-offset:0;border-color:#5d5fef}
+.login a{color:var(--leaf2)}
+.login .loginbar{display:flex;align-items:center;justify-content:space-between;gap:12px 28px;min-height:78px;padding:12px 6vw;background:var(--cream)}
+.login .name{display:flex;align-items:center;gap:12px;color:var(--leaf2)}
+.login .name .ic{width:42px;height:42px;padding:9px;border-radius:50%;background:var(--leaf);color:#fff}
+.login .name b,.auth h1,.login .motto{font-family:"Noto Serif Lao","Noto Sans Lao",serif}
+.login .name b{font-size:20px;line-height:1.5;text-wrap:balance}
+.login .loginbar nav{display:flex;align-items:center;gap:8px;flex:none}
+.login .loginbar nav a{display:grid;place-items:center;min-height:44px;padding:4px 18px;border:1px solid transparent;border-radius:99px;text-decoration:none;font-size:15px}
+.login .loginbar nav a:hover{background:#efe9db}
+.login .loginbar nav a[aria-current=page]{border-color:var(--leaf);font-weight:600}
+.login .hero{flex:1;position:relative;display:flex;align-items:center;padding:48px 7vw;isolation:isolate;background:var(--sand)}
+.login .hero::before{content:"";position:absolute;inset:0 0 0 36%;z-index:-1;background:linear-gradient(90deg,var(--sand) 0%,#e8deccd9 12%,#e8decc00 42%),linear-gradient(0deg,#3b2f1f80,#3b2f1f00 28%),linear-gradient(#e8c99a2e,#e8c99a2e),url(login-dog.jpg) 50% 30%/cover}
+.login .motto{position:absolute;right:5vw;bottom:28px;max-width:46%;color:#fff;font-size:20px;text-align:right;text-shadow:0 1px 6px #000a;text-wrap:balance}
+.login .loginfoot{border:0;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 20px;padding:10px 24px;background:#f3efe8;color:var(--soft);font-size:13px;text-align:center}
+.login .loginfoot small{font-size:12px}
+.auth{width:min(100%,430px);padding:34px;border-radius:22px;background:var(--cream);box-shadow:0 14px 40px #5a48272e}
+.auth .eyebrow{color:var(--leaf);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.auth h1{margin-top:4px;font-size:36px;font-weight:500;color:var(--ink)}
+.auth h1+.hint{margin:4px 0 22px;font-size:16px}
+.auth input{min-height:48px;padding-inline:14px;border-color:#8f9a87;border-radius:10px;background:#fffefa}
+.auth input:focus-visible,.auth .pass button:focus-visible{outline:3px solid #b9cbb3;outline-offset:0;border-color:var(--leaf)}
 .auth .pass{position:relative;margin-top:4px}.auth .pass input{padding-inline-end:56px}
-.auth .pass button{position:absolute;inset:3px 3px 3px auto;width:46px;min-height:0;padding:0;border:0;border-radius:10px;background:none;color:var(--soft)}
-.auth .pass button .ic{margin:0;font-size:18px}.auth .pass button[aria-pressed=true]{background:#efeffe;color:#4547d8}
-.auth .err{margin:0;padding:10px 14px;border-radius:10px;background:#ffe2e8;color:#a3123a}
-.auth button.main{min-height:52px;margin-top:4px;border-color:#5d5fef;border-radius:12px;background:#5d5fef;font-weight:700}
-.auth button.main:hover{background:#4547d8;border-color:#4547d8}
-.auth details{margin-top:20px}.auth summary{display:inline-block;padding:8px 0;cursor:pointer;color:#4547d8;font-weight:600}
-.auth details p{padding:12px 16px;border-radius:12px;background:#f7f8fc}
-.auth details+.hint,.auth form+.hint{margin-top:16px}
-@media(max-width:900px){.login{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.login .brand{padding:16px 20px}.login .tiles,.login .motto{display:none}.login .name b{font-size:16px}.login .name small{font-size:12px}.auth{margin:0 auto;padding-top:28px}.auth .seg{margin-bottom:28px}}
+.auth .pass button{position:absolute;inset:2px 2px 2px auto;width:46px;min-height:0;padding:0;border:0;border-radius:9px;background:none;color:var(--soft)}
+.auth .pass button .ic{margin:0;font-size:18px}.auth .pass button[aria-pressed=true]{background:#e6ecdf;color:var(--leaf2)}
+.auth .err{margin:0;padding:10px 14px;border-radius:10px;background:#ffe2e2;color:#a3123a}
+.auth button.main{min-height:50px;border-color:var(--leaf);border-radius:10px;background:var(--leaf);font-weight:700}
+.auth button.main:hover{background:var(--leaf2);border-color:var(--leaf2)}
+.auth details{margin-top:-8px}.auth summary{display:block;width:fit-content;margin-inline-start:auto;padding:8px 0;list-style:none;cursor:pointer;color:var(--leaf2);font-size:14px;text-decoration:underline}
+.auth summary::-webkit-details-marker{display:none}
+.auth details p{padding:12px 14px;border-radius:10px;background:#efe9db;font-size:14px}
+.auth form+.hint{margin-top:14px;text-align:center}.auth .hint+.hint{margin-top:8px;text-align:center}
+.auth .hint a{display:inline-block;padding:6px 0}
+@media(max-width:900px){.login .loginbar{min-height:0;padding:12px 16px}.login .loginbar nav{display:none}.login .name b{font-size:16px}.login .hero{flex-direction:column;align-items:center;justify-content:flex-start;padding:230px 16px 28px}.login .hero::before{inset:0 0 auto;height:300px;background:linear-gradient(0deg,var(--sand),#e8decc00 45%),linear-gradient(#e8c99a2e,#e8c99a2e),url(login-dog.jpg) 50% 22%/cover}.login .motto{display:none}.auth{padding:26px 20px}.auth h1{font-size:30px}}
 /* ເລືອກຊ່ວງວັນທີ ໃນໜ້າ ລາຍຮັບ-ລາຍຈ່າຍ */
 .dash .card.range{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:12px 16px;margin-bottom:16px}
 .range .quick button[aria-pressed=true]{background:#5d5fef;border-color:#5d5fef;color:#fff}
@@ -437,7 +442,7 @@ body.intake{--ink:#2b3355;--soft:#5b617c;--blue:#4547d8;--bg:#f7f8fc}
 td .xls{margin:0}
 
 /* ---------- ຈ່າຍເງິນ: ເປີດຮ້ານ ແລະ ຄ່າບຳລຸງຮັກສາ ---------- */
-.openfee{margin-bottom:22px;padding:14px 16px;border-radius:12px;background:#efeffe;color:#151d48}.openfee p{margin:4px 0 0}.openfee ul{margin:8px 0;padding-inline-start:20px}
+.openfee{margin-bottom:22px;padding:14px 16px;border-radius:12px;background:#e6ecdf;color:#2f3d33}.openfee p{margin:4px 0 0}.openfee ul{margin:8px 0;padding-inline-start:20px}
 .qr{display:block;width:min(100%,280px);margin:14px 0;border:1px solid var(--line);border-radius:8px}.qr.dots{image-rendering:pixelated}
 .plans{display:grid;gap:10px;margin:0;padding:0;border:0}.plans legend{margin-bottom:8px;font-weight:600}
 .plans label{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.plans label:has(:checked){border-color:var(--blue);background:#eff6ff}
