@@ -538,3 +538,46 @@ dialog[open]{animation:sheet .38s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 @keyframes card{from{opacity:0;transform:perspective(700px) translateZ(-120px) rotateY(calc(var(--dir,1)*-65deg))}}
 @keyframes sheet{from{opacity:0;transform:perspective(1100px) translate3d(0,34px,-140px) rotateX(-14deg)}}
 @keyframes fade{from{opacity:0}}
+
+/* ---------- ສະຫຼຸບການສັກວັກຊີນໃນ Dashboard ---------- */
+.dash .vac>.top{margin:4px 0 12px}#vachead{display:flex;align-items:center;gap:14px;font-size:18px;color:var(--navy)}
+.dash .kpi .info{background:linear-gradient(135deg,#e4f7ff,#aee2fa);--c:#0079a8;--k:#064a68}
+.vac .coin{--s:42px;flex:none}.vac .coin i{background:#0b6b62}.vac .coin b{background:radial-gradient(circle at 32% 26%,#7fe3d4,#14a394 48%,#0b7a70);box-shadow:inset 0 0 0 2.5px #d5f7f1;color:#fff}.vac .coin .ic{margin:0}
+.vac .cols75>.card{display:flex;flex-direction:column}
+.rack{position:relative;margin-block:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:8px 12px 0;isolation:isolate}
+/* ຊັ້ນວາງ: ໜ້າເທິງ ແລະ ໜ້າດ້ານໜ້າ */
+.rack::before,.rack::after{content:"";position:absolute;z-index:-1;inset-inline:0}
+.rack::before{bottom:46px;height:34px;background:linear-gradient(#e3eaf6,#f3f6fc);clip-path:polygon(4% 0,96% 0,100% 100%,0 100%)}
+.rack::after{bottom:36px;height:10px;border-radius:0 0 8px 8px;background:linear-gradient(#cfd9ea,#b9c6dc);box-shadow:0 12px 16px -8px #1b256040}
+.vial{display:flex;flex-direction:column;align-items:center;min-height:0;padding:0;border:0;border-radius:12px;background:none;color:var(--ink)}.vial:hover{background:none}
+.vial>b{font-size:22px;line-height:1.4;color:var(--navy);font-variant-numeric:tabular-nums}
+.vial>small{display:grid;place-items:center;height:40px;margin-top:16px;color:var(--soft);font-size:14px;line-height:1.3}
+/* ແກ້ວ: ຝາ, ຄໍ ແລະ ຕົວແກ້ວ */
+.glass{position:relative;display:block;width:min(74px,100%);height:214px;margin-top:34px;border-radius:16px 16px 37px 37px/16px 16px 12px 12px;background:linear-gradient(90deg,#c4d6ea 0,#f4f9ff 22%,#e6eff9 60%,#b4c8df);box-shadow:inset 0 0 0 1.5px #9db4cf80,0 12px 12px -7px #1b256059}
+.glass::before{content:"";position:absolute;z-index:1;left:20%;right:20%;top:-28px;height:30px;border-radius:50%/6px;background:linear-gradient(#0000 0 58%,#0003 58% 62%,#0000 62%),linear-gradient(90deg,#0c8074,#3fd0bf 32%,#17a596 60%,#08665c) top/100% 50% no-repeat,linear-gradient(90deg,#8693a8,#f3f6fa 32%,#c3ccd9 60%,#76839a)}
+.glass::after{content:"";position:absolute;z-index:2;left:13%;top:14px;bottom:18px;width:11%;border-radius:9px;background:linear-gradient(#ffffffd9,#ffffff4d)}
+.liquid{position:absolute;inset:auto 3px 3px;height:calc(var(--v)*(100% - 22px));min-height:14px;border-radius:0 0 34px 34px/0 0 10px 10px;background:linear-gradient(90deg,#0a786d,#25bfae 30%,#14a090 62%,#086257)}.liquid[hidden]{display:none}
+.liquid::before{content:"";position:absolute;inset:-6px 0 auto;height:12px;border-radius:50%;background:radial-gradient(ellipse at 40% 40%,#a5f0e4,#4fd3c3 70%)}
+.liquid i{position:absolute;bottom:8px;left:26%;width:6px;height:6px;border-radius:50%;background:#ffffff8c;opacity:0}.liquid i:nth-child(2){left:52%;width:4px;height:4px}.liquid i:nth-child(3){left:70%}.liquid i:nth-child(4){left:40%;width:3px;height:3px}
+.tubes{list-style:none;margin:0;padding:0;display:grid;gap:16px}.tubes li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}.tubes span{font-weight:600;overflow-wrap:anywhere;line-height:1.4}.tubes b{color:var(--navy);font-variant-numeric:tabular-nums}
+.tubes i{grid-column:1/-1;display:block;height:16px;padding:2px;border-radius:16px;background:linear-gradient(#cfdbea,#f1f6fc 60%,#dde7f3);box-shadow:inset 0 1px 2px #1b256033}
+.tubes u{position:relative;display:block;height:100%;width:calc(var(--v)*100%);min-width:12px;border-radius:12px;overflow:hidden;background:linear-gradient(#4fd3c3,#14a090 55%,#0a786d);box-shadow:0 2px 5px #0a786d59}
+.tubes u::before{content:"";position:absolute;inset:2px 6px auto;height:3px;border-radius:3px;background:#ffffff8c}
+@media(max-width:640px){.rack{gap:4px;padding-inline:4px}.glass{height:136px}.vial>small{font-size:13px}.vac .tools{width:100%}.vac .tools button{flex:1}}
+@media(prefers-reduced-motion:no-preference){
+.vial>.glass{transform:perspective(700px) rotateX(calc(var(--py,0)*-7deg)) rotateY(calc(var(--px,0)*16deg));transition:transform .3s ease-out}
+.vial:hover>.glass{transform:perspective(700px) translate3d(0,-10px,30px) rotateY(calc(var(--px,0)*16deg))}.vial:active>.glass{transform:none}
+.liquid::before{animation:slosh 3.4s ease-in-out infinite alternate;animation-delay:calc(var(--at)*-.7s)}
+.liquid i{animation:bubble 3.6s ease-in infinite;animation-delay:calc(var(--at)*-.5s)}.liquid i:nth-child(2){animation-duration:4.4s;animation-delay:calc(var(--at)*-.8s - 1.3s)}.liquid i:nth-child(3){animation-duration:5s;animation-delay:calc(var(--at)*-.6s - 2.6s)}.liquid i:nth-child(4){animation-duration:3.1s;animation-delay:calc(var(--at)*-.4s - 1.9s)}
+.tubes u::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#fff0 35%,#ffffff80 50%,#fff0 65%);animation:shine 4s ease-in-out infinite;animation-delay:calc(var(--at)*.25s)}
+:is([data-enter=app],[data-enter=page]) .vial>.glass{animation:stand .7s cubic-bezier(.2,.9,.25,1) backwards;animation-delay:calc(var(--at)*80ms)}
+:is([data-enter=app],[data-enter=page]) .liquid{animation:pour 1.5s cubic-bezier(.3,.7,.2,1) backwards;animation-delay:calc(var(--at)*80ms + .45s)}
+:is([data-enter=app],[data-enter=page]) .vial>b{animation:pop .5s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--at)*80ms + 1.3s)}
+:is([data-enter=app],[data-enter=page]) .tubes u{animation:fill 1.2s cubic-bezier(.3,.7,.2,1) backwards;animation-delay:calc(var(--at)*110ms + .2s)}
+.vac .wait :is(.glass,.liquid,.vial>b,u),.vac .kpi.wait>div{animation-play-state:paused!important}
+}
+@keyframes slosh{from{transform:rotate(-3deg) scaleY(.85)}to{transform:rotate(3deg) scaleY(1.1)}}
+@keyframes bubble{0%{opacity:0;bottom:4px}15%{opacity:.9}85%{opacity:.7}100%{opacity:0;bottom:calc(100% - 6px)}}
+@keyframes shine{0%,45%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes pour{from{height:0;min-height:0}}
+@keyframes fill{from{width:0;min-width:0}}

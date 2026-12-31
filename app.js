@@ -385,7 +385,7 @@ function dues() {
     const last = visitsOf(p)[0], seen = new Set();
     if (last && ['ເສຍຊີວິດ', 'ສັດຕາຍ'].includes(nm(db.options, last.status_id))) return;
     if (last?.next_visit) out.push({ p, date: last.next_visit, what: 'ກວດຄືນ' + (last.diagnosis ? ': ' + last.diagnosis : '') });
-    db.preventions.filter(v => v.patient_id === p.id).forEach(v => { const k = v.kind + v.name.trim().toLowerCase(); if (!seen.has(k) && v.next_on) out.push({ p, date: v.next_on, what: `${PREVENT[v.kind]}: ${v.name}` }); seen.add(k); });
+    db.preventions.filter(v => v.patient_id === p.id).forEach(v => { const k = v.kind + v.name.trim().toLowerCase(); if (!seen.has(k) && v.next_on) out.push({ p, date: v.next_on, what: `${PREVENT[v.kind]}: ${v.name}`, shot: v }); seen.add(k); });
   });
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -595,8 +595,37 @@ function cashPage() {
 }
 const dashMeds = () => db.medicines.filter(m => m.active && eq(filters.dc, m.category_id) && eq(filters.dt, m.type_id));
 const MED_KPI = { all: ['ຢາທັງໝົດ', 'primary', 'pills'], g: ['ຢາຍັງພຽງພໍ', 'success', 'circle-check'], a: ['ຢາໃກ້ໝົດ', 'warning', 'triangle-exclamation'], r: ['ຢາໝົດແລ້ວ', 'danger', 'circle-xmark'] };
+/* ---------- ສະຫຼຸບການສັກວັກຊີນໃນ Dashboard ---------- */
+const VAC_SOON = 30, monthName = k => `${MONTHS[k.slice(5, 7) - 1]} ${k.slice(0, 4)}`;
+/* ຕົວເລກ ແລະ ລາຍການໃນປ່ອງ ມາຈາກບ່ອນດຽວກັນ. ຕົວກອງ "ປະເພດສັດ" ໃຊ້ກັບສ່ວນນີ້ນຳ. */
+const vacPet = p => p && eq(filters.da, by(db.animals, p.animal_id)?.type_id);
+const vacShots = () => db.preventions.filter(v => v.kind === 'vaccine' && vacPet(by(db.patients, v.patient_id)));
+const vacDue = () => dues().filter(d => d.shot?.kind === 'vaccine' && daysTo(d.date) <= VAC_SOON && vacPet(d.p));
+function vacBoard(months) {
+  const all = vacShots(), at = k => all.filter(v => v.given_on.startsWith(k)).length, due = vacDue(), late = due.filter(d => daysTo(d.date) < 0).length, now = db.today.slice(0, 7);
+  const pets = new Set(all.map(v => v.patient_id)).size, every = db.patients.filter(vacPet).length;
+  const tiles = [['ສັກມື້ນີ້', at(db.today), 'info', 'syringe', dmy(db.today), 'today'], ['ສັກເດືອນນີ້', at(now), 'success', 'calendar-check', monthName(now), now], ['ສັດທີ່ສັກແລ້ວ', pets, 'primary', 'paw', `ຈາກສັດທັງໝົດ ${every} ໂຕ`, 'pets'], ['ຮອດກຳນົດສັກຄືນ', due.length, 'warning', 'triangle-exclamation', `ກາຍນັດ ${late}, ໃນ ${VAC_SOON} ມື້ ${due.length - late}`, 'due']];
+  /* ແກ້ວວັກຊີນ: ລະດັບນ້ຳ = ຈຳນວນຄັ້ງ ທຽບກັບເດືອນທີ່ສັກຫຼາຍສຸດ */
+  const bars = months.map(m => ({ ...m, n: at(m.key) })), most = Math.max(4, ...bars.map(m => m.n)), sum = bars.reduce((t, m) => t + m.n, 0);
+  const vial = (m, i) => `<button type="button" class="vial" data-act="kpi" data-id="vac:${m.key}" aria-haspopup="dialog" aria-label="${m.name}: ສັກ ${m.n} ຄັ້ງ" style="--v:${(m.n / most).toFixed(3)};--at:${i}"><b>${m.n}</b><span class="glass"><span class="liquid"${m.n ? '' : ' hidden'}><i></i><i></i><i></i><i></i></span></span><small>${m.name}</small></button>`;
+  const names = new Map(); all.filter(v => v.given_on.slice(0, 7) >= months[0].key).forEach(v => { const k = plain(v.name), x = names.get(k) || { name: v.name.trim(), n: 0 }; x.n++; names.set(k, x); });
+  const ranked = [...names.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)), rest = ranked.slice(5), kinds = [...ranked.slice(0, 5), ...(rest.length ? [{ name: `ອື່ນໆ (${rest.length} ຊະນິດ)`, n: rest.reduce((t, x) => t + x.n, 0) }] : [])], top1 = Math.max(1, ...kinds.map(x => x.n));
+  return `<section class="vac" aria-labelledby="vachead"><div class="top"><h3 id="vachead"><span class="coin" aria-hidden="true">${'<i></i>'.repeat(7)}<b>${icon('syringe')}</b><b>${icon('paw')}</b></span>ສະຫຼຸບການສັກວັກຊີນ</h3><div class="tools tight">${btn('edit-vaccination', '', icon('plus') + 'ເພີ່ມບັດສັກວັກຊີນ', 'main success')}${may('bill') ? '<button type="button" data-tab="bill" data-sec="vac">ເບິ່ງລາຍລະອຽດ</button>' : ''}</div></div>
+    <div class="kpi">${tiles.map(t => `<div class="${t[2]}"><i>${icon(t[3])}</i><span>${t[0]}</span><b>${t[1]}</b><small>${t[4]}</small>${cover('vac:' + t[5], t[0])}</div>`).join('')}</div>
+    <div class="cols75"><section class="card"><h3>ການສັກວັກຊີນແຕ່ລະເດືອນ</h3><p class="hint">6 ເດືອນຫຼ້າສຸດ · ລວມ ${sum} ຄັ້ງ · ກົດແກ້ວເພື່ອເບິ່ງລາຍການ</p><div class="rack">${bars.map(vial).join('')}</div></section>
+    <section class="card"><h3>ວັກຊີນທີ່ໃຊ້ຫຼາຍສຸດ</h3><p class="hint">ຈຳນວນຄັ້ງ ໃນ 6 ເດືອນຫຼ້າສຸດ</p>${kinds.length ? `<ul class="tubes">${kinds.map((x, i) => `<li style="--v:${(x.n / top1).toFixed(3)};--at:${i}"><span>${esc(x.name)}</span><b>${x.n}</b><i><u></u></i></li>`).join('')}</ul>` : '<div class="none">ຍັງບໍ່ມີການສັກວັກຊີນ</div>'}</section></div></section>`;
+}
+function viewVac(k) {
+  const go = p => may('bill') ? iconBtn('open-patient', p.id, 'eye', 'ເປີດປະຫວັດ', 'info') : '', who = v => by(db.patients, v.patient_id), only = filters.da ? `<p class="hint">ສະເພາະ: ${esc(nm(db.options, filters.da))}</p>` : '';
+  const show = (name, unit, rows, cols, heads, line, tone, ic) => openForm(`${name}: ${rows.length} ${unit}`, only + xls(name, rows, cols) + table(heads, rows.map(line), 'ບໍ່ມີລາຍການ'), null, { size: 'xl', tone, icon: ic });
+  if (k === 'due') return show('ວັກຊີນທີ່ຮອດກຳນົດສັກຄືນ', 'ລາຍການ', vacDue(), [['ວັນນັດ', d => d.date], ['ວັກຊີນ', d => d.shot.name], ...petCols(d => d.p), ...ownerCols(d => d.p)], [['ວັນນັດ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['', 'act']], d => [`<span><span class="nw">${esc(d.date)}</span> ${dueTag(d.date)}</span>`, petCell(d.p), ownerCell(d.p), `<b>${esc(d.shot.name)}</b>`, go(d.p)], 'warning', 'triangle-exclamation');
+  const all = vacShots(), cols = [...vacCols(), ...petCols(who), ...ownerCols(who)];
+  if (k === 'pets') { const seen = new Set(), last = all.filter(v => !seen.has(v.patient_id) && seen.add(v.patient_id)); return show('ສັດທີ່ສັກວັກຊີນແລ້ວ', 'ໂຕ', last, cols, [['ສັດ'], ['ເຈົ້າຂອງ'], ['ສັກຫຼ້າສຸດ'], ['ວັກຊີນ'], ['', 'act']], v => [petCell(who(v)), ownerCell(who(v)), `<span class="nw">${esc(v.given_on)}</span>`, `<b>${esc(v.name)}</b>`, go(who(v))], 'primary', 'paw'); }
+  show('ສັກວັກຊີນ ' + (k === 'today' ? 'ມື້ນີ້' : monthName(k)), 'ຄັ້ງ', all.filter(v => v.given_on.startsWith(k === 'today' ? db.today : k)), cols, [['ວັນທີສັກ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['ຜູ້ສັກ'], ['', 'act']], v => [`<span class="nw">${esc(v.given_on)}</span>`, petCell(who(v)), ownerCell(who(v)), `<b>${esc(v.name)}</b>`, esc(v.vet_name || '-'), go(who(v))], 'success', 'syringe');
+}
 /* ກົດກ່ອງຕົວເລກ: ສະແດງລາຍການທີ່ປະກອບເປັນຕົວເລກນັ້ນ */
 function viewKpi(id) {
+  if (id.startsWith('vac:')) return viewVac(id.slice(4));
   if (MED_KPI[id]) {
     const [name, tone, ic] = MED_KPI[id], rows = dashMeds().filter(m => id === 'all' || level(m) === id).sort((a, b) => a.qty - b.qty || a.name.localeCompare(b.name));
     const only = [filters.dc, filters.dt].filter(Boolean).map(x => nm(db.options, x)).join(', ');
@@ -635,6 +664,7 @@ const VIEWS = {
       lowAlert() + card(`<div class="cols3">${pickBox('da', 'ເລືອກຂໍ້ມູນ ປະເພດສັດ:', opts('animaltype'), '-- ທຸກປະເພດສັດ --')}${pickBox('dc', 'ເລືອກຂໍ້ມູນ ໝວດໝູ່ຢາ:', opts('category'), '-- ທຸກໝວດໝູ່ຢາ --')}${pickBox('dt', 'ເລືອກຂໍ້ມູນ ປະເພດຢາ:', opts('medtype'), '-- ທຸກປະເພດຢາ --')}</div>`, 'filters') +
       `<div class="kpi">${kpi.map((k, i) => `<div class="${k[2]}"><i>${icon(k[3])}</i><span>${k[0]}</span><b>${k[1]}</b><small>${i ? `${share(k[1], meds.length)}% ຂອງຢາທັງໝົດ` : `${cats.length} ໝວດໝູ່`}</small>${cover(k[4], k[0])}</div>`).join('')}</div>
       ${may('cash') ? cashToday() : ''}
+      ${vacBoard(months)}
       <div class="cols75">${panel('ການປິ່ນປົວແຕ່ລະເດືອນ', `6 ເດືອນຫຼ້າສຸດ · ເດືອນນີ້ ${months[5].n} ຄັ້ງ`, (months.some(m => m.n) ? `<ul class="keys row">${st.map(s => key(s.color, s.name, months.reduce((n, m) => n + (m.by[s.id] || 0), 0))).join('')}</ul>` : '') + plot('chartVisits', months.map(m => [m.name, m.n])))}
       ${panel('ສະຖິຕິຜົນການປິ່ນປົວສັດ', 'ຈຳນວນຄັ້ງ ແຍກຕາມສະຖານະ', total ? `<div class="ring">${plot('chartTreatment', st.map(s => [s.name, s.n]))}<p><b>${total}</b>ຄັ້ງ</p></div><ul class="keys">${st.map(s => key(s.color, s.name, s.n, total)).join('')}</ul>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>')}</div>
       <div class="cols75">${panel('ສະຖານະຄັງຢາ (Stock Level)', 'ຈຳນວນລາຍການຢາ ແຍກຕາມໝວດໝູ່', `<ul class="keys row">${key(STOCK.g, 'ຢາຍັງພຽງພໍ', lv.g)}${key(STOCK.a, 'ຢາໃກ້ໝົດ', lv.a)}${key(STOCK.r, 'ຢາໝົດແລ້ວ', lv.r)}</ul>${plot('chartStock', cats.map(c => [c.name, c.all]), ` style="height:${Math.max(120, cats.length * 44 + 36)}px"`)}`)}
@@ -1175,14 +1205,14 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tab) { tab = b.dataset.tab; if (tab === 'log') logs = null; openId = ''; if (page() === 'manage') draw(); else location.hash = 'manage'; scrollTo(0, 0); return; }
+  if (b.dataset.tab) { tab = b.dataset.tab; if (b.dataset.sec) sec = b.dataset.sec; if (tab === 'log') logs = null; openId = ''; if (page() === 'manage') draw(); else location.hash = 'manage'; scrollTo(0, 0); return; }
   const { act, id, kind } = b.dataset; if (!act) return;
   const [verb, what] = act.split('-');
   if (act === 'logout') { await sb.auth.signOut(); user = db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; location.hash = 'login'; draw(); }
   else if (act === 'close') $('dlg').close();
   else if (act === 'show-pass') { const box = $('pass'), on = box.type === 'password', t = on ? 'ເຊື່ອງລະຫັດຜ່ານ' : 'ສະແດງລະຫັດຜ່ານ'; box.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); b.title = t; b.setAttribute('aria-label', t); }
   else if (act === 'sec') { sec = id; draw(); }
-  else if (act === 'open-patient') { openId = id; draw(); scrollTo(0, 0); }
+  else if (act === 'open-patient') { $('dlg').close(); tab = 'bill'; openId = id; draw(); scrollTo(0, 0); }
   else if (act === 'back') { openId = ''; draw(); scrollTo(0, 0); }
   else if (act === 'add-row') { $('rows').querySelector('.note')?.remove(); $('rows').insertAdjacentHTML('beforeend', medRow()); const row = $('rows').lastElementChild, start = row.querySelector('[name=start_date]'); if (start) { start.value = b.form.elements.visit_at.value.slice(0, 10); row.querySelector('.medbox').focus(); } }
   else if (act === 'rm-row') { b.closest('.rx').remove(); showLeft(); }
