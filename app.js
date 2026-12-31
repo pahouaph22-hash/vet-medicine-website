@@ -281,7 +281,7 @@ function authPage(kind) {
   const [title, hint, go] = AUTH[kind], code = kind === 'join' ? location.hash.split('=')[1] || '' : '';
   const link = k => `<a href="#${k}"${k === kind ? ' aria-current="page"' : ''}>${AUTH[k][0]}</a>`;
   return `<div class="login"><header class="loginbar"><p class="name">${icon('paw')}<b>${esc(info.name)}</b></p><nav aria-label="ເລືອກວິທີເຂົ້າໃຊ້">${['register', 'join', 'login'].map(link).join('')}</nav></header>
-    <div class="hero"><main class="auth"><p class="eyebrow">Veterinary & Pharmacy</p>
+    <div class="hero">${window.MOTION.floats(icon)}<main class="auth"><p class="eyebrow">Veterinary & Pharmacy</p>
     <h1>${kind === 'login' ? 'ຍິນດີຕ້ອນຮັບ!' : title}</h1><p class="hint">${hint}</p>${kind === 'register' ? `<div class="openfee"><b>ຕ້ອງຈ່າຍເງິນກ່ອນ ຈຶ່ງຈະເປີດຮ້ານໄດ້</b>${priced(info) ? `<ul><li>ຄ່າເປີດຮ້ານ: <b>${kip(info.open_price)}</b></li><li>ຄ່າບຳລຸງຮັກສາ: <b>${kip(info.month_price)}</b> ຕໍ່ເດືອນ ຫຼື <b>${kip(info.year_price)}</b> ຕໍ່ປີ</li></ul>` : ''}<p>ລົງທະບຽນ, ໂອນເງິນ ແລ້ວສົ່ງຮູບໃບໂອນ. ຮ້ານຈະເປີດຫຼັງຈາກຜູ້ດູແລລະບົບອະນຸມັດ.</p></div>` : ''}<form data-form="${kind}">${kind === 'register' ? field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}${kind === 'join' ? field('code', 'ລະຫັດເຊີນຈາກເຈົ້າຂອງຮ້ານ', code, 'required maxlength="12" autocomplete="off" autocapitalize="characters" class="codebox"') : ''}
     ${field('email', 'ອີເມວ', '', 'type="email" required autocomplete="email" placeholder="name@gmail.com"')}${passField(kind !== 'login')}${kind === 'login' ? '<details><summary>ລືມລະຫັດຜ່ານ?</summary><p><b>ພະນັກງານ:</b> ຂໍລະຫັດເຊີນໃໝ່ຈາກເຈົ້າຂອງຮ້ານ ແລ້ວກົດ "ພະນັກງານໃໝ່" ເພື່ອລົງທະບຽນດ້ວຍອີເມວອື່ນ.<br><b>ເຈົ້າຂອງຮ້ານ:</b> ຕິດຕໍ່ຜູ້ດູແລເວັບ.</p></details>' : ''}${err}<button class="main">${go}</button></form>
     <p class="hint">${kind === 'login' ? 'ຍັງບໍ່ມີບັນຊີ? ' : 'ມີບັນຊີແລ້ວ? '}${Object.keys(AUTH).filter(k => k !== kind).map(link).join(' · ')}</p>${DEMO.on ? '<p class="hint"><a href="#manage">ກັບໄປຮ້ານຕົວຢ່າງ (ບໍ່ຕ້ອງ login)</a></p>' : ''}</main><p class="motto">ຢາ, ການປິ່ນປົວ ແລະ ການເງິນຂອງຮ້ານ ຢູ່ບ່ອນດຽວ</p></div>
@@ -1113,7 +1113,8 @@ function draw(animate = true) {
   $('view').innerHTML = PAGES[now](); gate($('view')); fillShots($('view'));
   $('foot').textContent = `${info.name} | Veterinary Management System${info.phone ? ' · ໂທ ' + info.phone : ''}`;
   if (isDemo()) $('foot').insertAdjacentHTML('beforeend', '<br>ຮ້ານຕົວຢ່າງ: ທຸກຄົນທີ່ມີລິ້ງເຫັນ ແລະ ແກ້ໄດ້, ຢ່າໃສ່ຂໍ້ມູນລູກຄ້າແທ້. <a href="#login">ເຂົ້າຮ້ານຂອງຂ້ອຍ</a>');
-  paintCharts(animate);
+  paintCharts(animate); // ວັດຂະໜາດກາຟກ່ອນ ແລ້ວຈຶ່ງເລີ່ມເຄື່ອນໄຫວ
+  window.MOTION.enter({ page: now, tab, tabs: now === 'manage' ? myTabs().map(t => t[0]) : [], sub: now === 'manage' && tab === 'bill' ? sec + openId : '' });
 }
 async function loadInfo() { const [site, price] = await Promise.all([run(sb.from('site_info').select('name,phone').single()), run(sb.from('pay_info').select('open_price,month_price,year_price').single())]); info = { ...site, ...price }; }
 async function enter(session) { user = session?.user || null; db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; if (user) await loadShop(); await loadInfo(); }
