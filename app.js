@@ -312,17 +312,26 @@ function showKinds(open) {
   list.hidden = !open; box.setAttribute('aria-expanded', open); box.removeAttribute('aria-activedescendant');
 }
 function setKind(v, open) { filters.bk = $('kind').value = v; $('bills').innerHTML = billRows(); gate($('bills')); showKinds(open); }
+/* ຊ່ວງວັນທີກວດຂອງແຖບ ຄົ້ນຫາປະຫວັດສັດ: filters.hf ຫາ filters.ht. ຊ່ອງຫວ່າງ = ບໍ່ຈຳກັດດ້ານນັ້ນ, ຫວ່າງທັງສອງ = ທຸກວັນ */
+function findDates(found) {
+  const { hf: from = '', ht: to = '' } = filters, yesterday = addDays(db.today, -1), date = (k, name, v) => `<label>${name} <input type="date" data-f="${k}" value="${esc(v)}" min="2000-01-01" max="${esc(db.today)}"></label>`;
+  const span = from && from === to ? 'ວັນທີ ' + dmy(from) : [from && 'ຕັ້ງແຕ່ ' + dmy(from), to && 'ຫາ ' + dmy(to)].filter(Boolean).join(' ');
+  return `<div class="range" role="group" aria-label="ຄົ້ນຫາຕາມວັນທີກວດ"><div class="quick">${[['ທຸກວັນ', '', ''], ['ວັນນີ້', db.today, db.today], ['ມື້ວານ', yesterday, yesterday]].map(([name, f, t]) => `<button type="button" data-act="find-range" data-id="${f}" data-kind="${t}" aria-pressed="${f === from && t === to}">${name}</button>`).join('')}</div>
+    <div class="dates">${date('hf', 'ຕັ້ງແຕ່', from)}${date('ht', 'ຫາ', to)}</div></div>${span ? `<p class="hint found" role="status">ມາກວດ ${span}: ພົບ ${found} ໂຕ</p>` : ''}`;
+}
 const SEC = {
   find() {
-    const f = filters, q = f.hq, digits = String(q || '').replace(/\D/g, ''), last = new Map();
+    const f = filters, q = f.hq, digits = String(q || '').replace(/\D/g, ''), last = new Map(), ranged = f.hf || f.ht, seen = ranged ? new Map() : last;
     db.bills.forEach(b => { if (!last.has(b.patient_id)) last.set(b.patient_id, b); });
+    /* ເລືອກວັນທີແລ້ວ: ນັບທຸກຄັ້ງທີ່ມາກວດ ບໍ່ແມ່ນແຕ່ຄັ້ງຫຼ້າສຸດ, ແລະ ສະແດງຄັ້ງທີ່ຢູ່ໃນຊ່ວງນັ້ນ */
+    if (ranged) db.bills.forEach(b => { const d = when(b.visit_at); if ((!f.hf || d >= f.hf) && (!f.ht || d <= f.ht) && !seen.has(b.patient_id)) seen.set(b.patient_id, b); });
     const here = o => eq(filters.bp, by(db.districts, o.district_id)?.province_id) && eq(filters.bd, o.district_id) && (!filters.bv || has(o.village, filters.bv));
     const hit = p => { const o = ownerOf(p); return q ? has(`${p.name} ${p.code} ${p.microchip} ${kindOf(p)} ${o.name} ${o.code} ${o.phone}`, q) || (digits.length > 3 && o.phone.replace(/\D/g, '').includes(digits)) : here(o); };
-    const at = p => Date.parse(last.get(p.id)?.visit_at || p.created_at), rows = db.patients.filter(hit).sort((a, b) => at(b) - at(a));
+    const at = p => Date.parse(seen.get(p.id)?.visit_at || p.created_at), rows = db.patients.filter(p => (!ranged || seen.has(p.id)) && hit(p)).sort((a, b) => at(b) - at(a));
     return card(`<h3>ທີ່ຢູ່ເຈົ້າຂອງສັດ <small class="hint">ເລືອກກ່ອນກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່", ຟອມຈະບໍ່ຖາມຄືນ</small></h3><div class="cols3">${pick('bp', db.provinces, '-- ທຸກແຂວງ --')}${pick('bd', f.bp ? db.districts.filter(d => eq(f.bp, d.province_id)) : [], '-- ທຸກເມືອງ --')}${search('bv', 'ພິມຊື່ບ້ານ')}</div>`) +
-      card(`<div class="find">${icon('magnifying-glass')}${search('hq', 'ພິມ ຊື່ສັດ, ຊື່ເຈົ້າຂອງ, ເບີໂທ, ລະຫັດ ຫຼື Microchip')}</div>`) +
-      card(table([['ລະຫັດ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ກວດຄັ້ງຫຼ້າສຸດ'], ['ສະຖານະ'], ['', 'act']], rows.slice(0, 50).map(p => { const o = ownerOf(p), b = last.get(p.id); return [`<b>${esc(p.code)}</b>`, `<span><b>${esc(p.name)}</b><small>${esc(kindOf(p))}</small></span>`, `<span>${esc(o.name)}<small>${esc(o.phone || 'ບໍ່ມີເບີໂທ')}</small></span>`,
-        b ? `<span>${when(b.visit_at)}<small>${esc(visitTitle(b))}</small></span>` : 'ຍັງບໍ່ເຄີຍກວດ', b ? statusBadge(b.status_id) : '-', btn('open-patient', p.id, 'ເປີດປະຫວັດ', 'line')]; }), q ? 'ບໍ່ພົບສັດທີ່ຄົ້ນຫາ. ຖ້າມາຄັ້ງທຳອິດ ໃຫ້ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່".' : db.patients.length ? 'ບໍ່ມີສັດຢູ່ທີ່ຢູ່ນີ້. ພິມຄົ້ນຫາເພື່ອຫາທຸກທີ່ຢູ່, ຫຼື ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເພີ່ມ.' : 'ຍັງບໍ່ມີປະຫວັດ. ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເລີ່ມ.'), 'flush') +
+      card(`<div class="find">${icon('magnifying-glass')}${search('hq', 'ພິມ ຊື່ສັດ, ຊື່ເຈົ້າຂອງ, ເບີໂທ, ລະຫັດ ຫຼື Microchip')}</div>${findDates(rows.length)}`) +
+      card(table([['ລະຫັດ'], ['ສັດ'], ['ເຈົ້າຂອງ'], [ranged ? 'ວັນທີກວດ' : 'ກວດຄັ້ງຫຼ້າສຸດ'], [ranged ? 'ສະຖານະຫຼ້າສຸດ' : 'ສະຖານະ'], ['', 'act']], rows.slice(0, 50).map(p => { const o = ownerOf(p), b = seen.get(p.id); return [`<b>${esc(p.code)}</b>`, `<span><b>${esc(p.name)}</b><small>${esc(kindOf(p))}</small></span>`, `<span>${esc(o.name)}<small>${esc(o.phone || 'ບໍ່ມີເບີໂທ')}</small></span>`,
+        b ? `<span>${when(b.visit_at)}<small>${esc(visitTitle(b))}</small></span>` : 'ຍັງບໍ່ເຄີຍກວດ', b ? statusBadge(last.get(p.id).status_id) : '-', btn('open-patient', p.id, 'ເປີດປະຫວັດ', 'line')]; }), ranged ? 'ບໍ່ພົບສັດທີ່ມາກວດໃນວັນທີທີ່ເລືອກ. ກົດ "ທຸກວັນ" ເພື່ອຄົ້ນຫາທຸກວັນທີ.' : q ? 'ບໍ່ພົບສັດທີ່ຄົ້ນຫາ. ຖ້າມາຄັ້ງທຳອິດ ໃຫ້ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່".' : db.patients.length ? 'ບໍ່ມີສັດຢູ່ທີ່ຢູ່ນີ້. ພິມຄົ້ນຫາເພື່ອຫາທຸກທີ່ຢູ່, ຫຼື ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເພີ່ມ.' : 'ຍັງບໍ່ມີປະຫວັດ. ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເລີ່ມ.'), 'flush') +
       (rows.length > 50 ? `<p>ສະແດງ 50 ຈາກ ${rows.length} ໂຕ. ພິມຄົ້ນຫາເພື່ອຫາໂຕອື່ນ.</p>` : '');
   },
   forms: () => formsPage(),
@@ -1028,6 +1037,7 @@ document.addEventListener('click', async e => {
   else if (act === 'form-on') change(sb.rpc('set_intake_link', { p_on: true })).then(() => toast('ເປີດລິ້ງແລ້ວ. ກົດ "ສຳເນົາລິ້ງ" ແລ້ວສົ່ງໃຫ້ລູກຄ້າ.', 6000)).catch(x => toast(x.message));
   else if (act === 'form-renew' || act === 'form-off') { const on = act === 'form-renew'; openForm(on ? 'ປ່ຽນລິ້ງໃໝ່' : 'ປິດລິ້ງ', `<p>ລິ້ງເກົ່າທີ່ສົ່ງໃຫ້ລູກຄ້າແລ້ວ ຈະໃຊ້ບໍ່ໄດ້ອີກ. ແບບຟອມທີ່ສົ່ງມາແລ້ວຍັງຢູ່.</p>`, () => change(sb.rpc('set_intake_link', { p_on: on })), { size: 'sm', tone: on ? 'primary' : 'danger', ok: on ? 'ປ່ຽນ' : 'ປິດ' }); }
   else if (act === 'cash-range') { filters.cf = id; filters.ct = kind; draw(false); document.querySelector('.range [aria-pressed=true]')?.focus(); }
+  else if (act === 'find-range') { filters.hf = id; filters.ht = kind; draw(false); document.querySelector('.range [aria-pressed=true]')?.focus(); }
   else if (act === 'cash-day') { filters.cf = filters.ct = id; draw(false); scrollTo(0, 0); }
   else if (act === 'csv') csv(id);
   else if (verb === 'edit') EDIT[what](id, kind);
@@ -1068,6 +1078,9 @@ function setFilter(t) {
     /* ຖ້າ "ຈາກ" ຢູ່ຫຼັງ "ຫາ" ໃຫ້ອີກຊ່ອງຂະຫຍັບຕາມ. */
     const v = !t.value || t.value > db.today ? db.today : t.value, { from, to } = cashRange();
     filters.cf = k === 'cf' ? v : from < v ? from : v; filters.ct = k === 'ct' ? v : to > v ? to : v;
+  } else if (k === 'hf' || k === 'ht') {
+    const v = t.value > db.today ? db.today : t.value, other = k === 'hf' ? 'ht' : 'hf'; filters[k] = v;
+    if (v && filters[other] && filters.hf > filters.ht) filters[other] = v;
   } else filters[k] = t.value;
 }
 function onFilter(e) {
