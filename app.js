@@ -153,6 +153,12 @@ async function saveShots(old, save) {
   dropShots((old || []).filter(p => !paths.includes(p)));
   return saved;
 }
+/* ຮູບຂອງສັດ (patients.photos). ບັນທຶກແລ້ວຈື່ໄວ້ໃນ pet.photos ແລະ shots: ຖ້າຂັ້ນຕໍ່ໄປຜິດພາດ ແລ້ວກົດບັນທຶກຄືນ ຈະບໍ່ອັບໂຫຼດຊ້ຳ */
+async function savePetShots(pet, id) {
+  await shotJob; const old = pet.photos || []; if (shots.length === old.length && shots.every((s, i) => s.path === old[i])) return;
+  let paths; await saveShots(old, photos => { paths = photos; return run(sb.from('patients').update({ photos: photos.length ? photos : null }).eq('id', id)); });
+  shots.forEach((s, i) => { s.path = paths[i]; }); pet.photos = paths;
+}
 
 /* ========== ໜ້າຂອງເວັບ ========== */
 const PAGES = {
@@ -711,14 +717,14 @@ function showOwner(form) {
   box.hidden = !o;
   box.innerHTML = o ? `<p class="note ok">ເຈົ້າຂອງເກົ່າ ${esc(o.code)}. ${pets.length ? 'ຖ້າສັດໂຕນີ້ເຄີຍມາແລ້ວ ໃຫ້ກົດຊື່ມັນ: ' + pets.map(p => intake ? btn('use-form', intake.id, esc(p.name), 'line', p.id) : btn(form.elements.given_on ? 'edit-vaccination' : 'edit-bill', '', esc(p.name), 'line', p.id)).join(' ') : ''} ${btn('new-owner', '', 'ບໍ່ແມ່ນຄົນນີ້', 'line')}</p>` : '';
 }
-function animalBlock(p) {
+function animalBlock(p, more = '') {
   /* ບັດໃໝ່: ໃຊ້ປະເພດ ຫຼື ຊະນິດສັດທີ່ເລືອກໄວ້ໃນໜ້າກ່ອນ */
   const want = p.id || p.form ? '' : filters.bk, kind = db.animals.find(a => a.name === want), type = kind ? null : opts('animaltype').find(t => t.name === want);
   const fresh = !db.animals.length || !!p.new_species || (!!type && !db.animals.some(a => a.type_id === type.id)), n = p.birth_estimated ? months(p.birth_date) : null;
   const choice = (name, label, map, val) => `<label>${label}<select name="${name}">${optionsOf(Object.entries(map).map(([k, v]) => ({ id: k, name: v })), val, 'ບໍ່ຮູ້')}</select></label>`;
   return block(2, 'ຂໍ້ມູນປະຈຳຕົວສັດ', `${field('name', 'ຊື່ສັດ', p.name, 'required maxlength="120" placeholder="ຊື່ ຫຼື ເລກໝາຍຫູ"')}<label>ຊະນິດສັດ<select name="animal_id" required>${optionsOf(type && !fresh ? db.animals.filter(a => a.type_id === type.id) : db.animals, p.animal_id ?? kind?.id, '-- ເລືອກຊະນິດ --')}<option value="new"${fresh ? ' selected' : ''}>+ ເພີ່ມຊະນິດໃໝ່</option></select></label>${field('breed', 'ສາຍພັນ', p.breed, 'maxlength="120"')}
     <div class="full grid newkind"${fresh ? '' : ' hidden'}><label>ຊື່ຊະນິດໃໝ່<input name="new_species" value="${esc(p.new_species)}" maxlength="120" placeholder="ເຊັ່ນ ໝາ, ແມວ, ງົວ"${fresh ? ' required' : ' disabled'}></label><label>ປະເພດສັດ<select name="type_id"${fresh ? ' required' : ' disabled'}>${optionsOf(opts('animaltype'), type?.id, '-- ເລືອກປະເພດສັດ --')}</select></label></div>
-    ${choice('sex', 'ເພດ', SEX, p.sex)}${choice('neutered', 'ການຕອນ', NEUTER, p.neutered)}${field('color', 'ສີ', p.color, 'maxlength="120"')}${field('birth_date', 'ວັນເກີດ (ຖ້າຮູ້)', p.birth_estimated ? '' : p.birth_date, `type="date" max="${when(Date.now())}"`)}<div class="pair"><label>ຫຼື ອາຍຸ (ປີ)<input name="age_y" type="number" min="0" max="150" value="${n === null ? '' : Math.floor(n / 12)}"></label><label>ເດືອນ<input name="age_m" type="number" min="0" max="11" value="${n === null ? '' : n % 12}"></label></div>${field('microchip', 'ເລກ Microchip (ຖ້າມີ)', p.microchip, 'maxlength="40" autocomplete="off"')}`);
+    ${choice('sex', 'ເພດ', SEX, p.sex)}${choice('neutered', 'ການຕອນ', NEUTER, p.neutered)}${field('color', 'ສີ', p.color, 'maxlength="120"')}${field('birth_date', 'ວັນເກີດ (ຖ້າຮູ້)', p.birth_estimated ? '' : p.birth_date, `type="date" max="${when(Date.now())}"`)}<div class="pair"><label>ຫຼື ອາຍຸ (ປີ)<input name="age_y" type="number" min="0" max="150" value="${n === null ? '' : Math.floor(n / 12)}"></label><label>ເດືອນ<input name="age_m" type="number" min="0" max="11" value="${n === null ? '' : n % 12}"></label></div>${field('microchip', 'ເລກ Microchip (ຖ້າມີ)', p.microchip, 'maxlength="40" autocomplete="off"')}${more}`);
 }
 const birthOf = (y, m) => { const [Y, M, D] = when(Date.now()).split('-').map(Number); return new Date(Date.UTC(Y, M - 1 - (Number(y || 0) * 12 + Number(m || 0)), Math.min(D, 28))).toISOString().slice(0, 10); };
 function readPatient(v, p) {
@@ -807,19 +813,20 @@ const EDIT = {
   petphotos(id) {
     const p = by(db.patients, id);
     openForm('ຮູບຂອງສັດ: ' + p.name, shotField(p, 'ຮູບຂອງສັດ'), async () => {
-      await saveShots(p.photos, photos => run(sb.from('patients').update({ photos: photos.length ? photos : null }).eq('id', id))); await loadShop(); draw();
+      await savePetShots(p, id); await loadShop(); draw();
     }, { icon: 'camera' });
   },
   /* ສັກວັກຊີນໂດຍບໍ່ມີບັດປິ່ນປົວ. ມີ patientId = ສັດທີ່ເຄີຍມາແລ້ວ, ບໍ່ມີ = ສ້າງສັດໃໝ່ພ້ອມກັນ */
   vaccination(id, patientId) {
     if (patientId) return EDIT.prevention('', patientId, 'vaccine');
-    let made = 0; intake = null;
-    openForm('ເພີ່ມບັດສັກວັກຊີນໃໝ່', ownerBlock() + animalBlock({}) + block(3, 'ການສັກວັກຊີນ', prevFields({ given_on: when(Date.now()) }, 'vaccine')) + prevLists(), async fd => {
+    let made = 0; const mine = {}; intake = null;
+    openForm('ເພີ່ມບັດສັກວັກຊີນໃໝ່', ownerBlock() + animalBlock({}, shotField({}, 'ຮູບຂອງສັດ')) + block(3, 'ການສັກວັກຊີນ', prevFields({ given_on: when(Date.now()) }, 'vaccine')) + prevLists(), async fd => {
       const v = Object.fromEntries(fd), row = readPrevention(fd, 'vaccine'), kind = by(db.animals, v.animal_id);
       if (!made && v.owner_id && db.patients.some(p => String(p.owner_id) === v.owner_id && sameWord(p.name, v.name) && p.animal_id === kind?.id)) throw new Error(`ເຈົ້າຂອງນີ້ມີ ${kind.name} ຊື່ "${v.name.trim()}" ຢູ່ແລ້ວ. ກົດຊື່ມັນຢູ່ຂ້າງເທິງ ເພື່ອເພີ່ມໃສ່ປະຫວັດເກົ່າ.`);
       const pet = { ...readPatient(v, {}), history: '', allergies: '' };
       if (made) { await loadShop(); const p = by(db.patients, made); Object.assign(pet, { id: made, owner_id: p.owner_id, animal_id: pet.animal_id || p.animal_id }); } // ເນັດຂາດກາງທາງ ແລ້ວກົດບັນທຶກຄືນ: ບໍ່ສ້າງສັດຊ້ຳ
       made = await run(sb.rpc('save_patient', { p: pet }));
+      await savePetShots(mine, made);
       await run(sb.from('preventions').insert({ ...row, patient_id: made }));
       filters.vq = filters.vf = filters.vt = ''; await loadShop(); draw(); scrollTo(0, 0);
     }, { size: 'xl', icon: 'syringe' });
@@ -827,8 +834,8 @@ const EDIT = {
   },
   prevention(id, patientId, kind) {
     const v = by(db.preventions, id) || { given_on: when(Date.now()) }, p = by(db.patients, patientId);
-    openForm(kind ? 'ບັນທຶກສັກວັກຊີນ' : 'ວັກຊີນ / ຖ່າຍພະຍາດ', `<p class="who">${icon('paw')}<b>${esc(p.name)}</b> ${esc(p.code)} · ${esc(kindOf(p))} · ເຈົ້າຂອງ ${esc(ownerOf(p).name)}</p><div class="grid">${prevFields(v, kind)}</div>${prevLists()}`,
-      fd => change(upsert('preventions', id, { ...readPrevention(fd, kind), patient_id: patientId })), { icon: 'syringe' });
+    openForm(kind ? 'ບັນທຶກສັກວັກຊີນ' : 'ວັກຊີນ / ຖ່າຍພະຍາດ', `<p class="who">${icon('paw')}<b>${esc(p.name)}</b> ${esc(p.code)} · ${esc(kindOf(p))} · ເຈົ້າຂອງ ${esc(ownerOf(p).name)}</p><div class="grid">${prevFields(v, kind)}${kind ? shotField(p, 'ຮູບຂອງສັດ') : ''}</div>${prevLists()}`,
+      async fd => { const row = readPrevention(fd, kind); if (kind) await savePetShots(p, patientId); await change(upsert('preventions', id, { ...row, patient_id: patientId })); }, { icon: 'syringe' });
   },
   bill(id, patientId, n) {
     const b = by(db.bills, id) || {}, p = by(db.patients, b.patient_id || patientId), items = id ? db.items.filter(i => i.bill_id === b.id) : [], before = visitsOf(p).find(x => x.id !== b.id && (!id || x.visit_at < b.visit_at));
