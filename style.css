@@ -435,3 +435,7 @@ body.intake{--ink:#2b3355;--soft:#5b617c;--blue:#4547d8;--bg:#f7f8fc}
 .card.flush>.xls{padding:12px 16px 0}
 #logs>.xls{padding:12px 16px 0}
 td .xls{margin:0}
+
+/* ---------- ຈ່າຍເງິນກ່ອນເປີດຮ້ານ ---------- */
+.openfee{margin-bottom:22px;padding:14px 16px;border-radius:12px;background:#efeffe;color:#151d48}.openfee p{margin:4px 0 0}.openfee strong{font-size:20px}
+.qr{display:block;width:min(100%,280px);margin:14px 0;border:1px solid var(--line);border-radius:8px}

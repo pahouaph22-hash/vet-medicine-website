@@ -10,7 +10,7 @@ const when = (t, full) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Vie
 const sb = window.supabase.createClient(window.APP_CONFIG.url, window.APP_CONFIG.key);
 
 let user = null, info = { name: 'ລະບົບຄຸ້ມຄອງຂໍ້ມູນຢາ ແລະ ການປິ່ນປົວສັດ', phone: '' };
-let db = null, tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null, cashBars = [], logs = null, logMore = false;
+let db = null, tab = 'dash', filters = {}, sec = 'find', openId = '', onSave = null, toastTimer = 0, busy = 0, charts = [], dashData = null, cashBars = [], logs = null, logMore = false, signup = null, pay = null;
 
 function toast(msg, ms = 3500) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, ms); }
 function explain(e) {
@@ -39,7 +39,13 @@ async function run(query) {
   finally { if (!--busy) $('busy').hidden = true; }
 }
 const newForms = () => sb.from('intakes').select('id,name,data,created_at').eq('status', 'new').order('id', { ascending: false });
-const loadShop = async () => { const [shop, forms] = await Promise.all([run(sb.rpc('load_shop')), run(newForms())]); db = shop; db.intakes = forms; logs = null; };
+const loadShop = async () => { const [shop, forms] = await Promise.all([run(sb.rpc('load_shop')), run(newForms())]); db = shop; db.intakes = forms; logs = null; await loadPay(); };
+/* ຈ່າຍເງິນກ່ອນເປີດຮ້ານ (016_shop_payment.sql): ຜູ້ລົງທະບຽນໃໝ່ມີແຕ່ຄຳຂໍ, ຍັງບໍ່ມີຮ້ານ ຈົນກວ່າຜູ້ດູແລລະບົບຈະອະນຸມັດ. */
+async function loadPay() {
+  signup = pay = null; if (db.shop && !db.admin) return;
+  const [info, list] = await Promise.all([run(sb.from('pay_info').select('price,bank,account_name,account_no,note,qr').single()), run(sb.from('signups').select('*').order('created_at', { ascending: false }))]);
+  pay = info; db.signups = list; if (!db.shop) signup = list.find(x => x.user_id === user.id) || null;
+}
 const change = async query => { await run(query); await loadShop(); draw(); };
 
 /* ========== ເຈົ້າຂອງ ແລະ ພະນັກງານ ========== */
@@ -129,6 +135,7 @@ async function shrink(file, max = 900) {
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); img.close();
   return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('ເປີດຮູບນີ້ບໍ່ໄດ້. ກະລຸນາໃຊ້ຮູບ JPG ຫຼື PNG.')), 'image/jpeg', .82));
 }
+const dataUrl = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
 async function uploadPhoto(file) {
   const path = `${db.shop.id}/${crypto.randomUUID()}.jpg`;
   await run(photos.upload(path, await shrink(file), { contentType: 'image/jpeg', cacheControl: '31536000' }));
@@ -197,8 +204,9 @@ async function savePetShots(pet, id) {
 const PAGES = {
   login: () => authPage('login'), register: () => authPage('register'), join: () => authPage('join'),
   blocked: () => `<div class="page" style="max-width:560px"><h1>ບັນຊີນີ້ຖືກປິດຢູ່</h1><p>ເຈົ້າຂອງຮ້ານໄດ້ປິດບັນຊີພະນັກງານນີ້. ກະລຸນາຕິດຕໍ່ເຈົ້າຂອງຮ້ານເພື່ອເປີດຄືນ.</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</div>`,
+  pay: () => payPage(),
   account: () => isOwner() ? ownerPage() : staffPage(),
-  manage: () => `<div id="app"><aside id="side"><nav id="nav" aria-label="ລະບົບຈັດການ">${myTabs().map(t => `<button type="button" data-tab="${t[0]}"${t[0] === tab ? ' aria-current="page"' : ''}>${icon(t[2])}${t[1]}${t[0] === 'med' && lowMeds().length ? ` <span class="badge danger" title="ຢາທີ່ເຫຼືອ ${LOW} ລົງມາ">${lowMeds().length}</span>` : ''}${t[0] === 'bill' ? formBadge() : ''}</button>`).join('')}</nav></aside><main class="work">${VIEWS[tab]()}</main></div>`
+  manage: () => `<div id="app"><aside id="side"><nav id="nav" aria-label="ລະບົບຈັດການ">${myTabs().map(t => `<button type="button" data-tab="${t[0]}"${t[0] === tab ? ' aria-current="page"' : ''}>${icon(t[2])}${t[1]}${t[0] === 'med' && lowMeds().length ? ` <span class="badge danger" title="ຢາທີ່ເຫຼືອ ${LOW} ລົງມາ">${lowMeds().length}</span>` : ''}${t[0] === 'bill' ? formBadge() : ''}${t[0] === 'signup' && waiting() ? ` <span class="badge danger" title="ໃບໂອນທີ່ລໍກວດ">${waiting()}</span>` : ''}</button>`).join('')}</nav></aside><main class="work">${VIEWS[tab]()}</main></div>`
 };
 const ownerPage = () => `<div class="page" style="max-width:720px"><h1>ບັນຊີຮ້ານ</h1><form data-form="shop" class="stackform">${field('name', 'ຊື່ຮ້ານ', db.shop.name, 'required maxlength="120"')}${field('phone', 'ເບີໂທ', db.shop.phone, 'type="tel" maxlength="40"')}${field('address', 'ທີ່ຢູ່', db.shop.address, 'maxlength="300"')}${err}<div><button class="main">ບັນທຶກ</button></div></form>
     ${staffSection()}
@@ -206,6 +214,34 @@ const ownerPage = () => `<div class="page" style="max-width:720px"><h1>ບັນ
 const staffPage = () => `<div class="page" style="max-width:720px"><h1>ບັນຊີພະນັກງານ</h1>${card(`${factList([['ຊື່', db.me.name], ['ຮ້ານ', db.shop.name], ['ເບີໂທຮ້ານ', db.shop.phone], ['ທີ່ຢູ່ຮ້ານ', db.shop.address]])}<h3>ວຽກທີ່ເຈົ້າຂອງຮ້ານເປີດໃຫ້</h3><ul class="perms">${PERMS.map(([k, name]) => `<li>${may(k) ? tag('g', 'ເປີດ') : tag('r', 'ປິດ')} ${esc(name)}</li>`).join('')}</ul>`)}${passwordSection()}</div>`;
 const passwordSection = () => `<section style="margin-top:48px"><h2>ປ່ຽນລະຫັດຜ່ານ</h2><form data-form="password" class="stackform"><input type="hidden" autocomplete="username" value="${esc(user.email)}">${field('password', 'ລະຫັດຜ່ານໃໝ່', '', 'type="password" minlength="8" autocomplete="new-password" required')}${err}<div><button>ປ່ຽນລະຫັດຜ່ານ</button></div></form></section>
     <section style="margin-top:48px"><p>ເຂົ້າລະບົບດ້ວຍ ${esc(user.email)}</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</section>`;
+/* ---------- ຈ່າຍເງິນກ່ອນເປີດຮ້ານ ---------- */
+const slips = sb.storage.from('payment-slips');
+const kip = n => `${money(n)} ກີບ`;
+const payFacts = () => `${factList([['ຈຳນວນເງິນ', pay.price && kip(pay.price)], ['ທະນາຄານ', pay.bank], ['ຊື່ບັນຊີ', pay.account_name], ['ເລກບັນຊີ', pay.account_no]])}${pay.qr ? `<img class="qr" src="${esc(pay.qr)}" alt="QR ສຳລັບໂອນເງິນ">` : ''}${pay.note ? `<p class="hint">${esc(pay.note)}</p>` : ''}`;
+function payPage() {
+  const s = signup, call = info.phone ? ` ໂທ ${esc(info.phone)}` : '', again = btn('pay-check', '', 'ກວດສະຖານະ', 'main');
+  const body = s.status === 'sent' ? `<p class="note ok">${icon('circle-check')} ໄດ້ຮັບໃບໂອນຂອງທ່ານແລ້ວ (${when(s.sent_at, true)}). ກຳລັງລໍຖ້າຜູ້ດູແລລະບົບກວດ.</p><p>ເມື່ອອະນຸມັດແລ້ວ ເຂົ້າໃຊ້ຮ້ານໄດ້ດ້ວຍອີເມວ ແລະ ລະຫັດຜ່ານເກົ່າ.${call}</p>${again}`
+    : !pay.price ? `<p class="note">ຍັງບໍ່ໄດ້ຕັ້ງລາຄາເປີດຮ້ານ. ກະລຸນາຕິດຕໍ່ຜູ້ດູແລລະບົບ.${call}</p>${again}`
+    : s.tries >= 10 ? `<p class="note bad">ສົ່ງໃບໂອນຄົບ 10 ເທື່ອແລ້ວ. ກະລຸນາຕິດຕໍ່ຜູ້ດູແລລະບົບ.${call}</p>${again}`
+    : `${s.status === 'rejected' ? `<p class="note bad"><b>ໃບໂອນຍັງບໍ່ຜ່ານ:</b> ${esc(s.reason)}. ກະລຸນາສົ່ງໃໝ່.</p>` : ''}${card(`<h2>1. ໂອນເງິນ</h2>${payFacts()}`)}
+    ${card(`<h2>2. ສົ່ງຮູບໃບໂອນ</h2><form data-form="slip" class="stackform"><label>ຮູບໃບໂອນ<input type="file" name="slip" accept="image/*" required></label>${err}<div><button class="main">ສົ່ງໃບໂອນ</button></div></form>`)}`;
+  return `<div class="page" style="max-width:620px"><h1>ຈ່າຍເງິນເພື່ອເປີດຮ້ານ</h1><p>ຮ້ານ <b>${esc(s.shop_name)}</b> ຈະເປີດໃຊ້ໄດ້ ຫຼັງຈາກຜູ້ດູແລລະບົບກວດການຈ່າຍເງິນ ແລະ ອະນຸມັດ.</p>${body}<p style="margin-top:32px">ເຂົ້າລະບົບດ້ວຍ ${esc(user.email)}</p>${btn('logout', '', 'ອອກຈາກລະບົບ', 'bad')}</div>`;
+}
+const SIGNUP = { unpaid: ['secondary', 'ຍັງບໍ່ຈ່າຍ'], sent: ['warning', 'ລໍກວດໃບໂອນ'], rejected: ['danger', 'ບໍ່ຜ່ານ'], approved: ['success', 'ເປີດຮ້ານແລ້ວ'] };
+const waiting = () => (db.signups || []).filter(s => s.status === 'sent').length;
+function signupPage() {
+  const rows = [...db.signups].sort((a, b) => (b.status === 'sent') - (a.status === 'sent'));
+  const acts = s => s.status === 'approved' ? '' : btn('pay-ok', s.user_id, 'ອະນຸມັດ', 'line green') + (s.status === 'sent' ? ' ' + btn('pay-no', s.user_id, 'ບໍ່ຜ່ານ', 'line') : '');
+  return top('ຮ້ານໃໝ່ ແລະ ການຈ່າຍເງິນ') + (pay.price ? '' : '<p class="note">ຍັງບໍ່ໄດ້ຕັ້ງລາຄາ. ຜູ້ເປີດຮ້ານໃໝ່ຈະສົ່ງໃບໂອນບໍ່ໄດ້ ຈົນກວ່າຈະຕື່ມຂໍ້ມູນຮັບເງິນຢູ່ລຸ່ມນີ້.</p>') +
+    card(xls('ຮ້ານໃໝ່ ແລະ ການຈ່າຍເງິນ', rows, [['ຊື່ຮ້ານ', s => s.shop_name], ['ອີເມວ', s => s.email], ['ລົງທະບຽນເມື່ອ', s => when(s.created_at, true)], ['ສະຖານະ', s => SIGNUP[s.status][1]], ['ຈຳນວນເງິນ (ກີບ)', s => s.price], ['ສົ່ງໃບໂອນເມື່ອ', s => s.sent_at ? when(s.sent_at, true) : ''], ['ເຫດຜົນທີ່ບໍ່ຜ່ານ', s => s.reason]]) +
+      table([['ຮ້ານ'], ['ລົງທະບຽນ'], ['ສະຖານະ'], ['ໃບໂອນ'], ['ຈັດການ', 'act']], rows.map(s => [`<span><b>${esc(s.shop_name)}</b><small>${esc(s.email)}</small></span>`, `<span class="nw">${when(s.created_at)}</span>`, `<span>${badge(...SIGNUP[s.status])}${s.price ? `<small>${kip(s.price)}</small>` : ''}${s.reason ? `<small>${esc(s.reason)}</small>` : ''}</span>`, s.slip ? btn('pay-slip', s.user_id, icon('eye') + 'ເບິ່ງ', 'line') : '-', acts(s)]), 'ຍັງບໍ່ມີຄົນຂໍເປີດຮ້ານໃໝ່'), 'flush') +
+    `<form data-form="payinfo" class="card grid"><h3 class="blue full">ຂໍ້ມູນຮັບເງິນ</h3>${field('price', 'ຄ່າເປີດຮ້ານ (ກີບ)', pay.price, 'type="number" min="1" step="any" required')}${field('bank', 'ທະນາຄານ', pay.bank, 'maxlength="120" required')}${field('account_name', 'ຊື່ບັນຊີ', pay.account_name, 'maxlength="120" required')}${field('account_no', 'ເລກບັນຊີ', pay.account_no, 'maxlength="60" required')}${field('note', 'ໝາຍເຫດ (ບໍ່ໃສ່ກໍ່ໄດ້)', pay.note, 'maxlength="500"', 'full')}
+    <label class="full">ຮູບ QR (ບໍ່ໃສ່ກໍ່ໄດ້)<input type="file" name="qrfile" accept="image/*"></label>${pay.qr ? `<div class="full"><img class="qr" src="${esc(pay.qr)}" alt="QR ປັດຈຸບັນ">${check('noqr', 'ເອົາຮູບ QR ນີ້ອອກ', false)}</div>` : ''}<div class="full">${err}<button class="main">ບັນທຶກ</button></div></form>`;
+}
+async function viewSlip(s) {
+  const r = await run(slips.createSignedUrl(s.slip, 600));
+  openForm('ໃບໂອນ: ' + s.shop_name, `${factList([['ອີເມວ', s.email], ['ຈຳນວນທີ່ຕ້ອງໄດ້ຮັບ', s.price && kip(s.price)], ['ສົ່ງເມື່ອ', when(s.sent_at, true)]])}<img class="full-photo" src="${esc(r.signedUrl)}" alt="ຮູບໃບໂອນ">`, null, { tone: 'info' });
+}
 /* ---------- ພະນັກງານ ---------- */
 const joinLink = code => `${location.origin}${location.pathname}#join=${code}`;
 function staffCard(s) {
@@ -221,7 +257,7 @@ const staffSection = () => `<section id="staff" style="margin-top:48px"><h2>ບ�
     ${db.staff.map(staffCard).join('') || '<div class="card none">ຍັງບໍ່ມີພະນັກງານ</div>'}</section>`;
 const AUTH = {
   login: ['ເຂົ້າລະບົບ', 'ເຈົ້າຂອງຮ້ານ ແລະ ພະນັກງານ ເຂົ້າທີ່ໜ້ານີ້ຄືກັນ.', 'ເຂົ້າລະບົບ'],
-  register: ['ເປີດຮ້ານໃໝ່', 'ສຳລັບເຈົ້າຂອງຮ້ານ. ພະນັກງານໃຫ້ກົດ "ພະນັກງານໃໝ່".', 'ລົງທະບຽນ'],
+  register: ['ເປີດຮ້ານໃໝ່', 'ສຳລັບເຈົ້າຂອງຮ້ານ. ພະນັກງານໃຫ້ກົດ "ພະນັກງານໃໝ່".', 'ລົງທະບຽນ ແລະ ໄປຈ່າຍເງິນ'],
   join: ['ພະນັກງານໃໝ່', 'ສຳລັບລົງທະບຽນເທື່ອທຳອິດ. ເທື່ອຕໍ່ໄປໃຫ້ກົດ "ເຂົ້າລະບົບ".', 'ເຂົ້າຮ່ວມຮ້ານ']
 };
 const passField = reg => `<div><label for="pass">${reg ? 'ລະຫັດຜ່ານ (ຢ່າງໜ້ອຍ 8 ຕົວ)' : 'ລະຫັດຜ່ານ'}</label><div class="pass"><input id="pass" name="password" type="password" required ${reg ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}><button type="button" data-act="show-pass" aria-pressed="false" aria-label="ສະແດງລະຫັດຜ່ານ" title="ສະແດງລະຫັດຜ່ານ">${icon('eye')}</button></div></div>`;
@@ -232,7 +268,7 @@ function authPage(kind) {
     <div class="tiles" aria-hidden="true">${tiles.map(([ic, tone]) => `<i class="${tone}">${icon(ic)}</i>`).join('')}</div>
     <p class="motto">ຢາ, ການປິ່ນປົວ ແລະ ການເງິນຂອງຮ້ານ ຢູ່ບ່ອນດຽວ</p></section>
     <main class="auth"><nav class="seg" aria-label="ເລືອກວິທີເຂົ້າໃຊ້">${Object.entries(AUTH).map(([k, v]) => `<a href="#${k}"${k === kind ? ' aria-current="page"' : ''}>${v[0]}</a>`).join('')}</nav>
-    <h1>${title}</h1><p class="hint">${hint}</p><form data-form="${kind}">${kind === 'register' ? field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}${kind === 'join' ? field('code', 'ລະຫັດເຊີນຈາກເຈົ້າຂອງຮ້ານ', code, 'required maxlength="12" autocomplete="off" autocapitalize="characters" class="codebox"') : ''}
+    <h1>${title}</h1><p class="hint">${hint}</p>${kind === 'register' ? `<div class="openfee"><b>ຕ້ອງຈ່າຍເງິນກ່ອນ ຈຶ່ງຈະເປີດຮ້ານໄດ້</b>${info.price ? `<p>ຄ່າເປີດຮ້ານ: <strong>${kip(info.price)}</strong></p>` : ''}<p>ລົງທະບຽນ, ໂອນເງິນ ແລ້ວສົ່ງຮູບໃບໂອນ. ຮ້ານຈະເປີດຫຼັງຈາກຜູ້ດູແລລະບົບອະນຸມັດ.</p></div>` : ''}<form data-form="${kind}">${kind === 'register' ? field('shop_name', 'ຊື່ຮ້ານ', '', 'required maxlength="120" autocomplete="organization"') : ''}${kind === 'join' ? field('code', 'ລະຫັດເຊີນຈາກເຈົ້າຂອງຮ້ານ', code, 'required maxlength="12" autocomplete="off" autocapitalize="characters" class="codebox"') : ''}
     ${field('email', 'ອີເມວ', '', 'type="email" required autocomplete="email"')}${passField(kind !== 'login')}${err}<button class="main">${go}</button></form>
     ${kind === 'login' ? '<details><summary>ລືມລະຫັດຜ່ານ?</summary><p><b>ພະນັກງານ:</b> ຂໍລະຫັດເຊີນໃໝ່ຈາກເຈົ້າຂອງຮ້ານ ແລ້ວກົດ "ພະນັກງານໃໝ່" ເພື່ອລົງທະບຽນດ້ວຍອີເມວອື່ນ.<br><b>ເຈົ້າຂອງຮ້ານ:</b> ຕິດຕໍ່ຜູ້ດູແລເວັບ.</p></details>' : ''}${DEMO.on ? '<p class="hint"><a href="#manage">ກັບໄປຮ້ານຕົວຢ່າງ (ບໍ່ຕ້ອງ login)</a></p>' : ''}${info.phone ? `<p class="hint">ຕິດຕໍ່: ${esc(info.phone)}</p>` : ''}</main></div>`;
 }
@@ -240,7 +276,7 @@ function authPage(kind) {
 /* ========== ລະບົບຈັດການ (DBMS) ========== */
 /* 6 ເມນູ ແລະ ຂໍ້ຄວາມຕ່າງໆ ຕາມບົດຮຽນ, ບວກເມນູ ລາຍຮັບ-ລາຍຈ່າຍ */
 const TABS = [['dash', 'Dashboard ສະຫຼຸບ', 'chart-line'], ['bill', 'ຈັດການຂໍ້ມູນການປິ່ນປົວ', 'notes-medical'], ['med', 'ຈັດການຂໍ້ມູນຢາ', 'pills'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ', 'wallet'], ['animal', 'ຈັດການຂໍ້ມູນສັດ', 'hippo'], ['dist', 'ຈັດການແຂວງ/ເມືອງ', 'map-location-dot'], ['option', 'ການຕັ້ງຄ່າ', 'gears'], ['log', 'ປະຫວັດການແກ້ໄຂ', 'clock-rotate-left']];
-const TAB_NEED = { bill: 'bill', cash: 'cash', animal: 'setup', dist: 'setup', option: 'setup' }, myTabs = () => [...TABS.filter(t => !TAB_NEED[t[0]] || may(TAB_NEED[t[0]])), ...(isDemo() ? [TOOLS[0]] : [])]; // ບໍ່ມີໜ້າບັນຊີຮ້ານໃນຮ້ານຕົວຢ່າງ, ຈຶ່ງເອົາໜ້າດາວໂຫຼດມາໄວ້ໃນເມນູ
+const TAB_NEED = { bill: 'bill', cash: 'cash', animal: 'setup', dist: 'setup', option: 'setup' }, myTabs = () => [...TABS.filter(t => !TAB_NEED[t[0]] || may(TAB_NEED[t[0]])), ...(isDemo() ? [TOOLS[0]] : []), ...(db.admin ? [['signup', 'ຮ້ານໃໝ່ ແລະ ການຈ່າຍເງິນ', 'user-plus']] : [])]; // ບໍ່ມີໜ້າບັນຊີຮ້ານໃນຮ້ານຕົວຢ່າງ, ຈຶ່ງເອົາໜ້າດາວໂຫຼດມາໄວ້ໃນເມນູ
 /* ສ່ວນທີ່ເວັບນີ້ເພີ່ມເອງ, ເປີດຈາກໜ້າບັນຊີຮ້ານ */
 const TOOLS = [['data', 'ຖານຂໍ້ມູນ ແລະ ດາວໂຫຼດ Excel', 'database'], ['site', 'ຊື່ເວັບ ແລະ ເບີໂທ', 'globe']];
 const KINDS = [['category', 'ໝວດໝູ່ຢາ', 'ຊື່ໝວດໝູ່'], ['medtype', 'ປະເພດຢາ', 'ຊື່ປະເພດ'], ['animaltype', 'ປະເພດສັດ', 'ຊື່ປະເພດ'], ['status', 'ສະຖານະການປິ່ນປົວ', 'ຊື່ສະຖານະ']];
@@ -625,6 +661,7 @@ const VIEWS = {
   data: () => top('ຖານຂໍ້ມູນ') + '<p>ດາວໂຫຼດແຕ່ລະຕາຕະລາງເປັນ Excel ເພື່ອເກັບສຳຮອງ.</p>' + card(table([['ຕາຕະລາງ'], ['ຈຳນວນແຖວ', 'n'], ['', 'act']], TABLES.map(t => [`<b>${t[1]}</b>`, db[t[0]].length, rawXls(t)])), 'flush') +
     card('<h3>ປະຫວັດສະຕັອກຫຼ້າສຸດ</h3>' + xls('ປະຫວັດສະຕັອກ', () => allRows(() => sb.from('stock_movements').select('*')), moveCols) + table([['ເວລາ'], ['ຢາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ລາຍລະອຽດ'], ['ບັນຊີ']], db.movements.slice(0, 50).map(m => [when(m.created_at, true), `<b>${esc(nm(db.medicines, m.medicine_id))}</b>`, (m.qty > 0 ? '+' : '') + esc(m.qty), moveText(m), esc(m.actor_name || '-')]))),
   log: () => logPage(),
+  signup: () => signupPage(),
   site: () => top('ຊື່ເວັບ ແລະ ເບີໂທ') + `<form data-form="site" class="card grid">${field('name', 'ຊື່ເວັບໄຊ', info.name, 'required maxlength="120"', 'full')}${field('phone', 'ເບີໂທ (ສະແດງຢູ່ລຸ່ມສຸດຂອງເວັບ)', info.phone, 'type="tel"', 'full')}<div class="full">${err}<button class="main">ບັນທຶກ</button></div></form>`
 };
 
@@ -1029,7 +1066,7 @@ function rawXls([key, title]) {
 }
 
 /* ========== ເສັ້ນທາງ ແລະ ເຫດການ ========== */
-const page = () => { const p = location.hash.slice(1).split('=')[0]; if (db && !db.shop) return 'blocked'; if (!Object.hasOwn(PAGES, p)) return db ? 'manage' : 'login'; /* ລິ້ງເກົ່າ ເຊັ່ນ #news */ if (['manage', 'account', 'blocked'].includes(p) && !db) return 'login'; if (isDemo()) return ['login', 'register', 'join'].includes(p) ? p : 'manage'; if (['login', 'register', 'join', 'blocked'].includes(p) && db) return 'manage'; return p; };
+const page = () => { const p = location.hash.slice(1).split('=')[0]; if (db && !db.shop) return signup && signup.status !== 'approved' ? 'pay' : 'blocked'; if (!Object.hasOwn(PAGES, p)) return db ? 'manage' : 'login'; /* ລິ້ງເກົ່າ ເຊັ່ນ #news */ if (['manage', 'account', 'blocked', 'pay'].includes(p) && !db) return 'login'; if (isDemo()) return ['login', 'register', 'join'].includes(p) ? p : 'manage'; if (['login', 'register', 'join', 'blocked', 'pay'].includes(p) && db) return 'manage'; return p; };
 function paintCharts(animate) {
   charts.forEach(c => c.destroy()); charts = [];
   if (page() !== 'manage' || !['dash', 'bill', 'cash'].includes(tab)) return;
@@ -1063,7 +1100,7 @@ function draw(animate = true) {
   if (isDemo()) $('foot').insertAdjacentHTML('beforeend', '<br>ຮ້ານຕົວຢ່າງ: ທຸກຄົນທີ່ມີລິ້ງເຫັນ ແລະ ແກ້ໄດ້, ຢ່າໃສ່ຂໍ້ມູນລູກຄ້າແທ້. <a href="#login">ເຂົ້າຮ້ານຂອງຂ້ອຍ</a>');
   paintCharts(animate);
 }
-async function loadInfo() { info = await run(sb.from('site_info').select('name,phone').single()); }
+async function loadInfo() { const [site, fee] = await Promise.all([run(sb.from('site_info').select('name,phone').single()), run(sb.from('pay_info').select('price').single())]); info = { ...site, price: fee.price }; }
 async function enter(session) { user = session?.user || null; db = null; tab = 'dash'; sec = 'find'; openId = ''; filters = {}; if (user) await loadShop(); await loadInfo(); }
 const demoLogin = async () => { delete localStorage.typedLogin; return (await run(sb.auth.signInWithPassword({ email: DEMO.email, password: DEMO.password }))).session; };
 async function start(session) {
@@ -1076,7 +1113,7 @@ const FORMS = {
   async login(fd) { const r = await run(sb.auth.signInWithPassword({ email: fd.get('email').trim(), password: fd.get('password') })); localStorage.typedLogin = 1; await enter(r.session); location.hash = 'manage'; draw(); },
   async register(fd) {
     const r = await run(sb.auth.signUp({ email: fd.get('email').trim(), password: fd.get('password'), options: { data: { shop_name: fd.get('shop_name').trim() } } }));
-    if (r.session) { await enter(r.session); location.hash = 'manage'; draw(); toast('ລົງທະບຽນສຳເລັດ'); }
+    if (r.session) { await enter(r.session); location.hash = 'manage'; draw(); toast('ລົງທະບຽນແລ້ວ. ຂັ້ນຕໍ່ໄປ: ຈ່າຍເງິນ ແລະ ສົ່ງໃບໂອນ.', 6000); }
     else $('view').innerHTML = '<div class="page"><h1>ກວດອີເມວຂອງທ່ານ</h1><p>ກົດລິ້ງຢືນຢັນໃນອີເມວ ແລ້ວກັບມາເຂົ້າລະບົບ.</p></div>';
   },
   async join(fd) {
@@ -1087,6 +1124,16 @@ const FORMS = {
   async staff(fd) { await change(sb.from('shop_staff').insert({ name: fd.get('name').trim() })); toast('ເພີ່ມແລ້ວ. ກົດ "ສຳເນົາລິ້ງເຊີນ" ແລ້ວສົ່ງໃຫ້ພະນັກງານ.', 6000); },
   async shop(fd) { await change(sb.from('shops').update({ name: fd.get('name').trim(), phone: fd.get('phone').trim(), address: fd.get('address').trim() }).eq('id', db.shop.id)); toast('ບັນທຶກສຳເລັດ'); },
   async password(fd, form) { await run(sb.auth.updateUser({ password: fd.get('password') })); form.reset(); toast('ປ່ຽນລະຫັດຜ່ານແລ້ວ'); },
+  async slip(fd) {
+    const path = await run(sb.rpc('next_slip')); if (!path) { await loadShop(); return draw(); }
+    await run(slips.upload(path, await shrink(fd.get('slip'), 1600), { contentType: 'image/jpeg', upsert: true }));
+    await change(sb.rpc('send_slip')); scrollTo(0, 0); toast('ສົ່ງໃບໂອນແລ້ວ');
+  },
+  async payinfo(fd) {
+    const row = { price: Number(fd.get('price')) }; ['bank', 'account_name', 'account_no', 'note'].forEach(k => { row[k] = fd.get(k).trim(); });
+    if (fd.get('qrfile').size) row.qr = await dataUrl(await shrink(fd.get('qrfile'), 700)); else if (fd.get('noqr')) row.qr = '';
+    await change(sb.from('pay_info').update(row).eq('id', true)); await loadInfo(); toast('ບັນທຶກສຳເລັດ');
+  },
   async site(fd) { await run(sb.from('site_info').update(Object.fromEntries(fd)).eq('id', true)); await loadInfo(); draw(); toast('ບັນທຶກສຳເລັດ'); }
 };
 document.addEventListener('submit', async e => {
@@ -1151,6 +1198,10 @@ document.addEventListener('click', async e => {
   else if (act === 'form-copy') navigator.clipboard.writeText(formLink()).then(() => toast('ສຳເນົາລິ້ງແລ້ວ. ວາງສົ່ງທາງ WhatsApp ຫຼື ແຊັດໄດ້ເລີຍ.')).catch(() => toast('ສຳເນົາບໍ່ໄດ້. ໃຫ້ກົດຄ້າງທີ່ລິ້ງ ແລ້ວເລືອກສຳເນົາ.'));
   else if (act === 'form-on') change(sb.rpc('set_intake_link', { p_on: true })).then(() => toast('ເປີດລິ້ງແລ້ວ. ກົດ "ສຳເນົາລິ້ງ" ແລ້ວສົ່ງໃຫ້ລູກຄ້າ.', 6000)).catch(x => toast(x.message));
   else if (act === 'form-renew' || act === 'form-off') { const on = act === 'form-renew'; openForm(on ? 'ປ່ຽນລິ້ງໃໝ່' : 'ປິດລິ້ງ', `<p>ລິ້ງເກົ່າທີ່ສົ່ງໃຫ້ລູກຄ້າແລ້ວ ຈະໃຊ້ບໍ່ໄດ້ອີກ. ແບບຟອມທີ່ສົ່ງມາແລ້ວຍັງຢູ່.</p>`, () => change(sb.rpc('set_intake_link', { p_on: on })), { size: 'sm', tone: on ? 'primary' : 'danger', ok: on ? 'ປ່ຽນ' : 'ປິດ' }); }
+  else if (act === 'pay-check') loadShop().then(() => { draw(); toast(db.shop ? 'ຮ້ານຂອງທ່ານເປີດແລ້ວ. ຍິນດີຕ້ອນຮັບ!' : signup?.status === 'sent' ? 'ຍັງລໍຖ້າການອະນຸມັດ' : 'ຍັງບໍ່ໄດ້ຈ່າຍເງິນ'); }).catch(x => toast(x.message));
+  else if (act === 'pay-slip') viewSlip(db.signups.find(s => s.user_id === id)).catch(x => toast(x.message));
+  else if (act === 'pay-ok') { const s = db.signups.find(x => x.user_id === id); openForm('ອະນຸມັດເປີດຮ້ານ', `<p>ເປີດຮ້ານ <b>${esc(s.shop_name)}</b> (${esc(s.email)})?</p>${s.status === 'sent' ? '<p>ກວດໃນບັນຊີທະນາຄານກ່ອນ ວ່າເງິນເຂົ້າແລ້ວ.</p>' : '<p class="note">ຜູ້ນີ້ຍັງບໍ່ມີໃບໂອນທີ່ລໍກວດ. ອະນຸມັດສະເພາະເມື່ອໄດ້ຮັບເງິນທາງອື່ນແລ້ວ.</p>'}`, () => change(sb.rpc('review_signup', { p_user: id, p_ok: true })), { size: 'sm', tone: 'success', ok: 'ອະນຸມັດ' }); }
+  else if (act === 'pay-no') openForm('ໃບໂອນບໍ່ຜ່ານ', area('reason', 'ເຫດຜົນ (ຜູ້ຂໍຈະເຫັນ ແລະ ສົ່ງໃໝ່ໄດ້)', '', 'required maxlength="500"'), fd => change(sb.rpc('review_signup', { p_user: id, p_ok: false, p_reason: fd.get('reason') })), { size: 'sm', tone: 'danger', ok: 'ບໍ່ຜ່ານ' });
   else if (act === 'cash-range') { filters.cf = id; filters.ct = kind; draw(false); document.querySelector('.range [aria-pressed=true]')?.focus(); }
   else if (act === 'find-range') { filters[kind + 'f'] = filters[kind + 't'] = id; draw(false); document.querySelector('.range [aria-pressed=true]')?.focus(); }
   else if (act === 'cash-day') { filters.cf = filters.ct = id; draw(false); scrollTo(0, 0); }
