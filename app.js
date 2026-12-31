@@ -84,6 +84,39 @@ function table(heads, rows, empty = 'ຍັງບໍ່ມີຂໍ້ມູນ'
     rows.map(r => `<tr>${r.map((c, i) => `<td${cls(heads[i])} data-l="${esc(heads[i][0])}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
+/* ---------- ດາວໂຫຼດ Excel ---------- */
+/* xls() ວາງປຸ່ມເທິງຕາຕະລາງ. rows = ແຖວດຽວກັບທີ່ຄົ້ນຫາຢູ່ (ຄົບທຸກແຖວ ເຖິງໜ້າຈໍສະແດງບໍ່ໝົດ) ຫຼື function ທີ່ໄປດຶງມາ, cols = [[ຫົວຖັນ, ແຖວ => ຄ່າ]], k = ຊ່ອງວັນທີຂອງແຖບນັ້ນ */
+const sheets = new Map();
+function xls(name, rows, cols, o = {}) {
+  if (Array.isArray(rows) && !rows.length) return '';
+  sheets.set(name, { rows, cols, ...o });
+  return `<div class="xls">${btn('xls', name, `${icon('download')}ດາວໂຫຼດ Excel${Array.isArray(rows) ? ` (${rows.length})` : ''}`, 'line green')}</div>`;
+}
+async function saveXls(name) {
+  const { rows, cols, k, days, sum } = sheets.get(name), list = Array.isArray(rows) ? rows : await rows();
+  if (!list.length) return toast('ບໍ່ມີຂໍ້ມູນໃຫ້ດາວໂຫຼດ');
+  const [from, to] = days || (k && ranged(k) ? [filters[k + 'f'], filters[k + 't']] : []), span = from && from === to ? from : from || to ? `${from || 'ເລີ່ມຕົ້ນ'} ຫາ ${to || db.today}` : db.today;
+  const blob = window.makeXlsx(name, ['ລຳດັບ', ...cols.map(c => c[0])], list.map((r, i) => [i + 1, ...cols.map(c => c[1](r))]), sum && ['', ...sum]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name} ${span}.xlsx`.replace(/[\\/:*?"<>|]/g, '-'); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast(`ດາວໂຫຼດແລ້ວ: ${list.length} ແຖວ`);
+}
+/* ດຶງຄົບທຸກແຖວຈາກຖານຂໍ້ມູນ ເທື່ອລະຊຸດ. make() ສ້າງ query ໃໝ່ແຕ່ລະຊຸດ */
+async function allRows(make) {
+  const out = [];
+  for (;;) { let q = make(); if (out.length) q = q.lt('id', out.at(-1).id); const part = await run(q.order('id', { ascending: false }).limit(1000)); if (!part.length) return out; out.push(...part); }
+}
+/* ຖັນທີ່ໃຊ້ຮ່ວມກັນ. of = ແຖວ => ສັດ */
+const petCols = of => [['ລະຫັດສັດ', r => of(r)?.code], ['ຊື່ສັດ', r => of(r)?.name], ['ຊະນິດສັດ', r => of(r) && nm(db.animals, of(r).animal_id)], ['ສາຍພັນ', r => of(r)?.breed]];
+const ownerCols = of => [['ເຈົ້າຂອງ', r => ownerOf(of(r)).name], ['ເບີໂທ', r => ownerOf(of(r)).phone], ...placeCols(r => ownerOf(of(r)))];
+const placeCols = of => [['ບ້ານ', r => of(r).village], ['ເມືອງ', r => nm(db.districts, of(r).district_id)], ['ແຂວງ', r => nm(db.provinces, by(db.districts, of(r).district_id)?.province_id)]];
+const medCols = () => [['ລະຫັດ', m => m.code], ['ຊື່ຢາ', m => m.name], ['ຄວາມແຮງ', m => m.strength], ['ຊື່ການຄ້າ', m => m.trade_name], ['ໝວດໝູ່', m => nm(db.options, m.category_id)], ['ປະເພດ', m => nm(db.options, m.type_id)], ['ລາຄາ (ກີບ)', m => m.price], ['ຈຳນວນ', m => m.qty], ['ສະຖານະ', m => LEVEL[level(m)]], ['Lot', m => m.lot_no], ['ວັນຜະລິດ', m => m.mfg_date], ['ວັນໝົດອາຍຸ', m => m.exp_date], ['ໝາຍເຫດວັນໝົດອາຍຸ', m => expiry(m)[1]], ['ຂໍ້ກຳກັບການໃຊ້', m => m.instruction || 'UNVERIFIED'], ['ໃຊ້ງານຢູ່', m => m.active ? 'ໃຊ້ງານ' : 'ປິດໃຊ້ງານ']];
+const billCols = () => { const pet = b => by(db.patients, b.patient_id); return [['ID', b => b.code], ['ວັນທີກວດ', b => when(b.visit_at, true)], ...petCols(pet), ['ເຈົ້າຂອງ', b => b.owner_name], ['ເບີໂທ', b => pet(b) && ownerOf(pet(b)).phone], ...placeCols(b => b), ['ສະຖານະ', b => nm(db.options, b.status_id)],
+  ...['symptoms', 'duration', 'current_meds', 'weight', 'temp', 'pulse', 'resp', 'exam', 'lab', 'diagnosis', 'treatment', 'result'].map(c => [COLS[c], b => b[c]]),
+  ['ຢາທີ່ຈ່າຍ', b => db.items.filter(i => i.bill_id === b.id).map(i => `${medName(by(db.medicines, i.medicine_id))}: ${i.qty} ${i.unit} (${[i.dose, i.route, i.times].filter(Boolean).join(', ')})${i.lot_no ? ` Lot ${i.lot_no}` : ''}`).join('\n')],
+  ...['prescriber', 'dispenser', 'next_visit', 'drug_response', 'side_effects', 'home_care'].map(c => [COLS[c], b => b[c]]), ['ສັດຕະວະແພດ', b => b.vet_name], ['ຍອດໃບບິນ (ກີບ)', b => b.receipt ? receiptTotal(b) : '']]; };
+const vacCols = () => [['ວັນທີໃຫ້', v => v.given_on], ['ປະເພດ', v => PREVENT[v.kind]], ['ຊື່ວັກຊີນ / ຢາ', v => v.name], ['Lot', v => v.lot_no], ['ຄັ້ງຕໍ່ໄປ', v => v.next_on], ['ຜູ້ໃຫ້', v => v.vet_name]];
+const moveCols = [['ເວລາ', m => when(m.created_at, true)], ['ຢາ', m => medName(by(db.medicines, m.medicine_id))], ['ເຂົ້າ / ອອກ', m => m.qty], ['ລາຍລະອຽດ', m => m.reason], ['ໝາຍເຫດ', m => m.note], ['ບັນຊີ', m => m.actor_name]];
+const codeCols = name => [['ID', r => r.code], [name, r => r.name]];
 
 /* ---------- ຮູບຢາ ---------- */
 const photos = sb.storage.from('medicine-photos');
@@ -207,9 +240,9 @@ function authPage(kind) {
 /* ========== ລະບົບຈັດການ (DBMS) ========== */
 /* 6 ເມນູ ແລະ ຂໍ້ຄວາມຕ່າງໆ ຕາມບົດຮຽນ, ບວກເມນູ ລາຍຮັບ-ລາຍຈ່າຍ */
 const TABS = [['dash', 'Dashboard ສະຫຼຸບ', 'chart-line'], ['bill', 'ຈັດການຂໍ້ມູນການປິ່ນປົວ', 'notes-medical'], ['med', 'ຈັດການຂໍ້ມູນຢາ', 'pills'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ', 'wallet'], ['animal', 'ຈັດການຂໍ້ມູນສັດ', 'hippo'], ['dist', 'ຈັດການແຂວງ/ເມືອງ', 'map-location-dot'], ['option', 'ການຕັ້ງຄ່າ', 'gears'], ['log', 'ປະຫວັດການແກ້ໄຂ', 'clock-rotate-left']];
-const TAB_NEED = { bill: 'bill', cash: 'cash', animal: 'setup', dist: 'setup', option: 'setup' }, myTabs = () => [...TABS.filter(t => !TAB_NEED[t[0]] || may(TAB_NEED[t[0]])), ...(isDemo() ? [TOOLS[0]] : [])]; // ບໍ່ມີໜ້າບັນຊີຮ້ານໃນຮ້ານຕົວຢ່າງ, ຈຶ່ງເອົາ CSV ມາໄວ້ໃນເມນູ
+const TAB_NEED = { bill: 'bill', cash: 'cash', animal: 'setup', dist: 'setup', option: 'setup' }, myTabs = () => [...TABS.filter(t => !TAB_NEED[t[0]] || may(TAB_NEED[t[0]])), ...(isDemo() ? [TOOLS[0]] : [])]; // ບໍ່ມີໜ້າບັນຊີຮ້ານໃນຮ້ານຕົວຢ່າງ, ຈຶ່ງເອົາໜ້າດາວໂຫຼດມາໄວ້ໃນເມນູ
 /* ສ່ວນທີ່ເວັບນີ້ເພີ່ມເອງ, ເປີດຈາກໜ້າບັນຊີຮ້ານ */
-const TOOLS = [['data', 'ຖານຂໍ້ມູນ ແລະ ດາວໂຫຼດ CSV', 'database'], ['site', 'ຊື່ເວັບ ແລະ ເບີໂທ', 'globe']];
+const TOOLS = [['data', 'ຖານຂໍ້ມູນ ແລະ ດາວໂຫຼດ Excel', 'database'], ['site', 'ຊື່ເວັບ ແລະ ເບີໂທ', 'globe']];
 const KINDS = [['category', 'ໝວດໝູ່ຢາ', 'ຊື່ໝວດໝູ່'], ['medtype', 'ປະເພດຢາ', 'ຊື່ປະເພດ'], ['animaltype', 'ປະເພດສັດ', 'ຊື່ປະເພດ'], ['status', 'ສະຖານະການປິ່ນປົວ', 'ຊື່ສະຖານະ']];
 const opts = k => db.options.filter(o => o.kind === k);
 const by = (list, id) => list.find(r => String(r.id) === String(id));
@@ -312,7 +345,7 @@ function billHits() {
 }
 const billsFound = () => foundText('b', 'ມາກວດ', billHits().length, 'ບັດ');
 function billRows() {
-  return card(table([['ລຳດັບ', 'no'], ['ID'], ['ຊື່ສັດ'], ['ເຈົ້າຂອງສັດ'], ['ບ້ານ/ເມືອງ/ແຂວງ'], ['ສະຖານະປິ່ນປົວ'], ['ວັນທີກວດ'], ['ຈັດການ', 'act']], billHits().map((b, i) => { const p = by(db.patients, b.patient_id); return [i + 1, `<b>${esc(b.code)}</b>`, `<span>${esc(p.name)}<small>${esc(kindOf(p))}</small></span>`, esc(b.owner_name), esc(place(b)), statusBadge(b.status_id), `<small class="nw">${when(b.visit_at, true)}</small>`, iconBtn('view-bill', b.id, 'eye', 'ເບິ່ງລາຍລະອຽດ', 'info') + printBtn(b) + editDel('bill', b.id)]; }), ranged('b') ? NO_DAY : 'ບໍ່ພົບບັດປິ່ນປົວ'), 'flush');
+  return card(xls('ບັດປິ່ນປົວ', billHits(), billCols(), { k: 'b' }) + table([['ລຳດັບ', 'no'], ['ID'], ['ຊື່ສັດ'], ['ເຈົ້າຂອງສັດ'], ['ບ້ານ/ເມືອງ/ແຂວງ'], ['ສະຖານະປິ່ນປົວ'], ['ວັນທີກວດ'], ['ຈັດການ', 'act']], billHits().map((b, i) => { const p = by(db.patients, b.patient_id); return [i + 1, `<b>${esc(b.code)}</b>`, `<span>${esc(p.name)}<small>${esc(kindOf(p))}</small></span>`, esc(b.owner_name), esc(place(b)), statusBadge(b.status_id), `<small class="nw">${when(b.visit_at, true)}</small>`, iconBtn('view-bill', b.id, 'eye', 'ເບິ່ງລາຍລະອຽດ', 'info') + printBtn(b) + editDel('bill', b.id)]; }), ranged('b') ? NO_DAY : 'ບໍ່ພົບບັດປິ່ນປົວ'), 'flush');
 }
 /* ຊ່ອງປະເພດສັດ: ພິມຕົວອັກສອນ ແລ້ວລາຍຊື່ທີ່ກົງກັນຂຶ້ນມາ. ອັນທີ່ຂຶ້ນຕົ້ນດ້ວຍຕົວທີ່ພິມ ຢູ່ກ່ອນ. */
 function showKinds(open) {
@@ -351,7 +384,7 @@ function vacPage() {
   const latest = new Set(), newest = new Set(); all.forEach(v => { const k = v.patient_id + '|' + v.name.trim().toLowerCase(); if (!latest.has(k)) newest.add(v.id); latest.add(k); }); // ເຂັມເກົ່າທີ່ສັກຕໍ່ແລ້ວ ບໍ່ຕ້ອງເຕືອນນັດ
   return card(`<h3>ສັດເຄີຍມາແລ້ວ? <small class="hint">ຄົ້ນຫາແລ້ວກົດ "ສັກວັກຊີນ", ຈະເພີ່ມໃສ່ປະຫວັດຂອງໂຕນັ້ນເລີຍ</small></h3>${finder('v', 'ພິມ ຊື່ສັດ, ຊື່ເຈົ້າຂອງ, ເບີໂທ, ລະຫັດ ຫຼື ຊື່ວັກຊີນ')}${foundText('v', 'ສັກວັກຊີນ', rows.length, 'ລາຍການ')}`) +
     (q ? card(table([['ລຳດັບ', 'no'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນຫຼ້າສຸດ'], ['', 'act']], pets.slice(0, 10).map((p, i) => [i + 1, petCell(p), ownerCell(p), vacText(p) || 'ຍັງບໍ່ມີບັນທຶກ', btn('edit-vaccination', '', icon('syringe') + 'ສັກວັກຊີນ', 'main primary', p.id)]), 'ບໍ່ພົບສັດໂຕນີ້. ຖ້າມາຄັ້ງທຳອິດ ໃຫ້ກົດ "ເພີ່ມບັດສັກວັກຊີນໃໝ່".'), 'flush') + (pets.length > 10 ? `<p>ສະແດງ 10 ຈາກ ${pets.length} ໂຕ. ພິມໃຫ້ລະອຽດຂຶ້ນ.</p>` : '') : '') +
-    `<h3>ບັນທຶກການສັກວັກຊີນ (${rows.length})</h3>` + card(table([['ລຳດັບ', 'no'], ['ວັນທີສັກ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['ຄັ້ງຕໍ່ໄປ'], ['ຜູ້ສັກ'], ['ຈັດການ', 'act']], rows.slice(0, 100).map((v, i) => { const p = by(db.patients, v.patient_id); return [i + 1, `<span class="nw">${esc(v.given_on)}</span>`, petCell(p), ownerCell(p), `<span><b>${esc(v.name)}</b>${v.lot_no ? `<small>Lot ${esc(v.lot_no)}</small>` : ''}</span>`, v.next_on ? `<span><span class="nw">${esc(v.next_on)}</span> ${newest.has(v.id) ? dueTag(v.next_on) : ''}</span>` : '-', esc(v.vet_name || '-'),
+    `<h3>ບັນທຶກການສັກວັກຊີນ (${rows.length})</h3>` + card(xls('ບັດສັກວັກຊີນ', rows, [...vacCols(), ...petCols(v => by(db.patients, v.patient_id)), ...ownerCols(v => by(db.patients, v.patient_id))], { k: 'v' }) + table([['ລຳດັບ', 'no'], ['ວັນທີສັກ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['ຄັ້ງຕໍ່ໄປ'], ['ຜູ້ສັກ'], ['ຈັດການ', 'act']], rows.slice(0, 100).map((v, i) => { const p = by(db.patients, v.patient_id); return [i + 1, `<span class="nw">${esc(v.given_on)}</span>`, petCell(p), ownerCell(p), `<span><b>${esc(v.name)}</b>${v.lot_no ? `<small>Lot ${esc(v.lot_no)}</small>` : ''}</span>`, v.next_on ? `<span><span class="nw">${esc(v.next_on)}</span> ${newest.has(v.id) ? dueTag(v.next_on) : ''}</span>` : '-', esc(v.vet_name || '-'),
       iconBtn('open-patient', p.id, 'eye', 'ເປີດປະຫວັດ', 'info') + editDel('prevention', v.id, p.id)]; }), ranged('v') ? NO_DAY : q ? 'ບໍ່ມີບັນທຶກວັກຊີນທີ່ກົງກັບການຄົ້ນຫາ' : 'ຍັງບໍ່ມີບັນທຶກ. ກົດ "ເພີ່ມບັດສັກວັກຊີນໃໝ່" ເພື່ອເລີ່ມ.'), 'flush') + (rows.length > 100 ? `<p>ສະແດງ 100 ຈາກ ${rows.length} ລາຍການ. ພິມຄົ້ນຫາເພື່ອຫາອັນອື່ນ.</p>` : '');
 }
 /* ປະຫວັດການປິ່ນປົວ: ການກວດ ແລະ ວັກຊີນ/ຖ່າຍພະຍາດ ຮຽງຕາມວັນທີ, ໃໝ່ສຸດຢູ່ເທິງ */
@@ -368,7 +401,8 @@ const SEC = {
     const at = p => Date.parse(seen.get(p.id)?.visit_at || p.created_at), rows = db.patients.filter(p => (!dated || seen.has(p.id)) && hit(p)).sort((a, b) => at(b) - at(a));
     return card(`<h3>ທີ່ຢູ່ເຈົ້າຂອງສັດ <small class="hint">ເລືອກກ່ອນກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່", ຟອມຈະບໍ່ຖາມຄືນ</small></h3><div class="cols3">${pick('bp', db.provinces, '-- ທຸກແຂວງ --')}${pick('bd', f.bp ? db.districts.filter(d => eq(f.bp, d.province_id)) : [], '-- ທຸກເມືອງ --')}${search('bv', 'ພິມຊື່ບ້ານ')}</div>`) +
       card(finder('h', 'ພິມ ຊື່ສັດ, ຊື່ເຈົ້າຂອງ, ເບີໂທ, ລະຫັດ ຫຼື Microchip') + foundText('h', 'ມາກວດ', rows.length, 'ໂຕ')) +
-      card(table([['ລຳດັບ', 'no'], ['ລະຫັດ'], ['ສັດ'], ['ເຈົ້າຂອງ'], [dated ? 'ວັນທີກວດ' : 'ກວດຄັ້ງຫຼ້າສຸດ'], [dated ? 'ສະຖານະຫຼ້າສຸດ' : 'ສະຖານະ'], ['', 'act']], rows.slice(0, 50).map((p, i) => { const o = ownerOf(p), b = seen.get(p.id); return [i + 1, `<b>${esc(p.code)}</b>`, `<span><b>${esc(p.name)}</b><small>${esc(kindOf(p))}</small></span>`, `<span>${esc(o.name)}<small>${esc(o.phone || 'ບໍ່ມີເບີໂທ')}</small></span>`,
+      card(xls('ປະຫວັດສັດ', rows, [...petCols(p => p), ['ເພດ', p => SEX[p.sex]], ['ການຕອນ', p => NEUTER[p.neutered]], ['ວັນເກີດ', p => p.birth_date], ['ສີ', p => p.color], ['Microchip', p => p.microchip], ['ການແພ້ຢາ', p => p.allergies], ['ປະຫວັດພະຍາດ', p => p.history], ...ownerCols(p => p), [dated ? 'ວັນທີກວດ' : 'ກວດຄັ້ງຫຼ້າສຸດ', p => seen.has(p.id) ? when(seen.get(p.id).visit_at) : ''], ['ອາການ / ວິນິດໄສ', p => seen.has(p.id) ? visitTitle(seen.get(p.id)) : ''], ['ສະຖານະຫຼ້າສຸດ', p => last.has(p.id) ? nm(db.options, last.get(p.id).status_id) : '']], { k: 'h' }) +
+        table([['ລຳດັບ', 'no'], ['ລະຫັດ'], ['ສັດ'], ['ເຈົ້າຂອງ'], [dated ? 'ວັນທີກວດ' : 'ກວດຄັ້ງຫຼ້າສຸດ'], [dated ? 'ສະຖານະຫຼ້າສຸດ' : 'ສະຖານະ'], ['', 'act']], rows.slice(0, 50).map((p, i) => { const o = ownerOf(p), b = seen.get(p.id); return [i + 1, `<b>${esc(p.code)}</b>`, `<span><b>${esc(p.name)}</b><small>${esc(kindOf(p))}</small></span>`, `<span>${esc(o.name)}<small>${esc(o.phone || 'ບໍ່ມີເບີໂທ')}</small></span>`,
         b ? `<span>${when(b.visit_at)}<small>${esc(visitTitle(b))}</small></span>` : vacText(p) || 'ຍັງບໍ່ເຄີຍກວດ', b ? statusBadge(last.get(p.id).status_id) : '-', btn('open-patient', p.id, 'ເປີດປະຫວັດ', 'line')]; }), dated ? 'ບໍ່ພົບສັດທີ່ມາກວດໃນວັນທີທີ່ເລືອກ. ກົດ "ທຸກວັນ" ເພື່ອຄົ້ນຫາທຸກວັນທີ.' : q ? 'ບໍ່ພົບສັດທີ່ຄົ້ນຫາ. ຖ້າມາຄັ້ງທຳອິດ ໃຫ້ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່".' : db.patients.length ? 'ບໍ່ມີສັດຢູ່ທີ່ຢູ່ນີ້. ພິມຄົ້ນຫາເພື່ອຫາທຸກທີ່ຢູ່, ຫຼື ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເພີ່ມ.' : 'ຍັງບໍ່ມີປະຫວັດ. ກົດ "ເພີ່ມບັດປິ່ນປົວໃໝ່" ເພື່ອເລີ່ມ.'), 'flush') +
       (rows.length > 50 ? `<p>ສະແດງ 50 ຈາກ ${rows.length} ໂຕ. ພິມຄົ້ນຫາເພື່ອຫາໂຕອື່ນ.</p>` : '');
   },
@@ -380,7 +414,7 @@ const SEC = {
   },
   due() {
     const q = (filters.nq || '').trim(), rows = dues().filter(d => inRange('n', d.date) && (!q || has(d.what, q) || findPet(d.p, q)));
-    return card(finder('n', 'ພິມ ຊື່ສັດ, ຊື່ເຈົ້າຂອງ, ເບີໂທ, ລະຫັດ ຫຼື ນັດເພື່ອ') + foundText('n', 'ນັດ', rows.length, 'ລາຍການ')) + card(table([['ລຳດັບ', 'no'], ['ວັນນັດ'], ['ສັດ'], ['ເຈົ້າຂອງ / ເບີໂທ'], ['ນັດເພື່ອ'], ['', 'act']], rows.map((d, i) => { const o = ownerOf(d.p); return [i + 1, `<span><span class="nw">${esc(d.date)}</span> ${dueTag(d.date)}</span>`, `<span><b>${esc(d.p.name)}</b><small>${esc(kindOf(d.p))}</small></span>`, `<span>${esc(o.name)}<small>${o.phone ? `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>` : 'ບໍ່ມີເບີໂທ'}</small></span>`, esc(d.what), btn('open-patient', d.p.id, 'ເປີດປະຫວັດ', 'line')]; }), ranged('n') ? NO_DAY : q ? 'ບໍ່ພົບນັດໝາຍທີ່ຄົ້ນຫາ' : 'ບໍ່ມີນັດໝາຍ'), 'flush');
+    return card(finder('n', 'ພິມ ຊື່ສັດ, ຊື່ເຈົ້າຂອງ, ເບີໂທ, ລະຫັດ ຫຼື ນັດເພື່ອ') + foundText('n', 'ນັດ', rows.length, 'ລາຍການ')) + card(xls('ນັດໝາຍ', rows, [['ວັນນັດ', d => d.date], ['ນັດເພື່ອ', d => d.what], ...petCols(d => d.p), ...ownerCols(d => d.p)], { k: 'n' }) + table([['ລຳດັບ', 'no'], ['ວັນນັດ'], ['ສັດ'], ['ເຈົ້າຂອງ / ເບີໂທ'], ['ນັດເພື່ອ'], ['', 'act']], rows.map((d, i) => { const o = ownerOf(d.p); return [i + 1, `<span><span class="nw">${esc(d.date)}</span> ${dueTag(d.date)}</span>`, `<span><b>${esc(d.p.name)}</b><small>${esc(kindOf(d.p))}</small></span>`, `<span>${esc(o.name)}<small>${o.phone ? `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>` : 'ບໍ່ມີເບີໂທ'}</small></span>`, esc(d.what), btn('open-patient', d.p.id, 'ເປີດປະຫວັດ', 'line')]; }), ranged('n') ? NO_DAY : q ? 'ບໍ່ພົບນັດໝາຍທີ່ຄົ້ນຫາ' : 'ບໍ່ມີນັດໝາຍ'), 'flush');
   }
 };
 /* ---------- ແບບຟອມທີ່ລູກຄ້າຕື່ມຜ່ານລິ້ງ (form.html) ---------- */
@@ -399,7 +433,8 @@ function linkCard() {
   if (!db.shop.intake_code) return card(`<div class="linkbox"><div><h3>ລິ້ງແບບຟອມຂອງຮ້ານ ຍັງປິດຢູ່</h3><p class="hint">${isOwner() ? 'ເປີດແລ້ວສົ່ງລິ້ງໃຫ້ລູກຄ້າຕື່ມປະຫວັດສັດເອງ. ລູກຄ້າບໍ່ຕ້ອງມີບັນຊີ.' : 'ໃຫ້ເຈົ້າຂອງຮ້ານເປັນຜູ້ເປີດລິ້ງ.'}</p></div>${isOwner() ? btn('form-on', '', 'ເປີດລິ້ງ', 'main primary') : ''}</div>`);
   return card(`<div class="linkbox"><div><h3>ລິ້ງສຳລັບສົ່ງໃຫ້ລູກຄ້າ</h3><a class="url" href="${esc(formLink())}" target="_blank" rel="noopener">${esc(formLink())}</a><p class="hint">ໃຊ້ລິ້ງດຽວນີ້ກັບລູກຄ້າທຸກຄົນ. ຄຳຕອບຈະຂຶ້ນຢູ່ລຸ່ມນີ້ເອງ.</p></div><div class="tools tight">${btn('form-copy', '', icon('copy') + 'ສຳເນົາລິ້ງ', 'main primary')}${isOwner() ? btn('form-renew', '', 'ປ່ຽນລິ້ງໃໝ່') + btn('form-off', '', 'ປິດລິ້ງ', 'bad') : ''}</div></div>`);
 }
-const formsPage = () => linkCard() + card(table([['ສົ່ງມາເມື່ອ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ອາການ'], ['', 'act']], db.intakes.map(n => { const d = n.data; return [`<span class="nw">${when(n.created_at, true)}</span>`, `<span><b>${esc(d.name)}</b><small>${esc([d.species, d.breed].filter(Boolean).join(' · '))}</small></span>`, `<span>${esc(d.owner_name)}<small>${esc(d.phone)}</small></span>`, esc(d.symptoms.length > 90 ? d.symptoms.slice(0, 90) + '…' : d.symptoms),
+const intakeCols = () => [['ສົ່ງມາເມື່ອ', n => when(n.created_at, true)], ['ຊື່ສັດ', n => n.data.name], ['ຊະນິດສັດ', n => n.data.species], ['ສາຍພັນ', n => n.data.breed], ['ເພດ', n => SEX[n.data.sex]], ['ການຕອນ', n => NEUTER[n.data.neutered]], ['ອາຍຸ', n => [n.data.age_y && n.data.age_y + ' ປີ', n.data.age_m && n.data.age_m + ' ເດືອນ'].filter(Boolean).join(' ')], ['ສີ', n => n.data.color], ['ເຈົ້າຂອງ', n => n.data.owner_name], ['ເບີໂທ', n => n.data.phone], ...placeCols(n => n.data), ['ອາການ', n => n.data.symptoms], ['ເປັນມາແລ້ວ', n => n.data.duration], ...NOTES.map(([k, label]) => [label, n => n.data[k]]), ['ການແພ້ຢາ', n => n.data.allergies], ['ຢາທີ່ກຳລັງໃຊ້', n => n.data.current_meds], ['ປະຫວັດພະຍາດ', n => n.data.history]];
+const formsPage = () => linkCard() + card(xls('ແບບຟອມຈາກລູກຄ້າ', db.intakes, intakeCols()) + table([['ສົ່ງມາເມື່ອ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ອາການ'], ['', 'act']], db.intakes.map(n => { const d = n.data; return [`<span class="nw">${when(n.created_at, true)}</span>`, `<span><b>${esc(d.name)}</b><small>${esc([d.species, d.breed].filter(Boolean).join(' · '))}</small></span>`, `<span>${esc(d.owner_name)}<small>${esc(d.phone)}</small></span>`, esc(d.symptoms.length > 90 ? d.symptoms.slice(0, 90) + '…' : d.symptoms),
   btn('use-form', n.id, icon('stethoscope') + 'ເລີ່ມກວດ', 'main primary') + iconBtn('view-form', n.id, 'eye', 'ເບິ່ງຄຳຕອບ', 'info') + iconBtn('del-intake', n.id, 'trash', 'ລົບ', 'danger')]; }), 'ຍັງບໍ່ມີແບບຟອມໃໝ່'), 'flush');
 /* "ໝ" ກັບ "ຫມ" ແລະ "ແ" ກັບ "ເເ" ເບິ່ງຄືກັນ ແຕ່ພິມຕ່າງກັນ */
 const sameWord = (a, b) => plain(a).replace(/ເເ/g, 'ແ') === plain(b).replace(/ເເ/g, 'ແ');
@@ -443,7 +478,7 @@ function patientPage(p) {
     ${card(`<h3 class="blue">${icon('user')}ເຈົ້າຂອງ</h3>${factList([['ຊື່', o.name], ['ເບີໂທ', o.phone && `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>`, 1], ['ທີ່ຢູ່', place(o)]])}${btn('edit-patient', '', icon('plus') + 'ເພີ່ມສັດອີກໂຕຂອງເຈົ້າຂອງນີ້', 'line', o.id)}${due.length ? `<h3 class="blue gap">${icon('calendar-check')}ນັດໝາຍ</h3>${due.map(d => `<p class="dueline">${esc(d.date)} ${dueTag(d.date)} ${esc(d.what)}</p>`).join('')}` : ''}`)}</div>
     ${card(`<h3 class="blue">${icon('notes-medical')}ປະຫວັດການປິ່ນປົວ (ກວດ ${vs.length} ຄັ້ງ${prev.length ? `, ວັກຊີນ/ຖ່າຍພະຍາດ ${prev.length} ຄັ້ງ` : ''})</h3>${[...vs.map((b, i) => [when(b.visit_at, true), `<details class="visit"${i ? '' : ' open'}><summary><b class="nw">${when(b.visit_at, true)}</b><span>${esc(visitTitle(b) || b.code)}</span>${b.photos?.length ? `<small class="nw">${icon('camera')} ${b.photos.length} ຮູບ</small>` : ''}${statusBadge(b.status_id)}</summary><div class="vbody">${visitHtml(b)}<div class="vact"><small>${esc(b.code)}</small>${printBtn(b)}${editDel('bill', b.id)}</div></div></details>`]), ...prev.map(v => [v.given_on, prevLine(v)])].sort((a, b) => b[0].localeCompare(a[0])).map(x => x[1]).join('') || '<div class="none">ຍັງບໍ່ເຄີຍກວດ. ກົດ "ກວດຄັ້ງໃໝ່" ເພື່ອບັນທຶກຄັ້ງທຳອິດ.</div>'}`)}
     ${weights.length > 1 ? card(`<h3 class="blue">${icon('weight-scale')}ນ້ຳໜັກແຕ່ລະຄັ້ງ (kg)</h3><div class="plot low"><canvas id="chartWeight" role="img" aria-label="${esc([...weights].reverse().map(b => `${when(b.visit_at)} ${b.weight} kg`).join(', '))}"></canvas></div>`) : ''}
-    ${card(`<h3 class="blue">${icon('syringe')}ວັກຊີນ ແລະ ການຖ່າຍພະຍາດ</h3>${table([['ວັນທີໃຫ້'], ['ປະເພດ'], ['ຊື່'], ['ຄັ້ງຕໍ່ໄປ'], ['Lot'], ['ຜູ້ໃຫ້'], ['ຈັດການ', 'act']], prev.map(v => [`<span class="nw">${esc(v.given_on)}</span>`, badge('secondary', PREVENT[v.kind]), `<b>${esc(v.name)}</b>`, esc(v.next_on || '-'), esc(v.lot_no || '-'), esc(v.vet_name || '-'), editDel('prevention', v.id, p.id)]), 'ຍັງບໍ່ມີບັນທຶກ')}`)}
+    ${card(`<h3 class="blue">${icon('syringe')}ວັກຊີນ ແລະ ການຖ່າຍພະຍາດ</h3>${xls(`ວັກຊີນ ແລະ ຖ່າຍພະຍາດ ${p.name} ${p.code}`, prev, vacCols())}${table([['ວັນທີໃຫ້'], ['ປະເພດ'], ['ຊື່'], ['ຄັ້ງຕໍ່ໄປ'], ['Lot'], ['ຜູ້ໃຫ້'], ['ຈັດການ', 'act']], prev.map(v => [`<span class="nw">${esc(v.given_on)}</span>`, badge('secondary', PREVENT[v.kind]), `<b>${esc(v.name)}</b>`, esc(v.next_on || '-'), esc(v.lot_no || '-'), esc(v.vet_name || '-'), editDel('prevention', v.id, p.id)]), 'ຍັງບໍ່ມີບັນທຶກ')}`)}
     <p class="end">${btn('del-patient', p.id, icon('trash') + 'ລົບສັດໂຕນີ້', 'bad')}</p>`;
 }
 
@@ -493,6 +528,9 @@ function cashPage() {
   const bars = cashBars = Object.entries(groups).map(([name, g]) => ({ name, ...g }));
   /* ຕາຕະລາງ: ມື້ດຽວ = ທັງເດືອນຂອງມື້ນັ້ນ, ຊ່ວງ = ແຕ່ລະມື້ໃນຊ່ວງ */
   const span = one ? Object.keys(days).filter(k => k.slice(0, 7) === to.slice(0, 7)).sort().reverse() : keys, rows = span.filter(k => days[k].bills.length || days[k].cash.length), sum = k => rows.reduce((t, x) => t + days[x][k], 0), waiting = span.reduce((t, k) => t + days[k].waiting.length, 0);
+  const petName = b => by(db.patients, b.patient_id)?.name || nm(db.animals, b.animal_id);
+  const entries = keys.flatMap(k => [...days[k].waiting.map(b => [k, 'ຍັງບໍ່ໄດ້ອອກໃບບິນ (ຍັງບໍ່ນັບ)', b.owner_name, `${b.code} · ${petName(b)}`]), ...days[k].bills.map(([b, total]) => [k, 'ໃບບິນ', b.owner_name, `${b.code} · ${petName(b)}`, total]), ...days[k].cash.map(c => [k, CASH[c.kind], c.name, c.note, ...(c.kind === 'in' ? [c.amount] : ['', c.amount])])]);
+  const entryCols = ['ວັນທີ', 'ປະເພດ', 'ລາຍການ', 'ລາຍລະອຽດ', 'ລາຍຮັບ (ກີບ)', 'ລາຍຈ່າຍ (ກີບ)'].map((name, i) => [name, r => r[i]]);
   const net = n => `<b class="nw ${n < 0 ? 'minus' : ''}">${money(n)}</b>`;
   return `<div class="dash cash"><div class="top"><div><h2>ລາຍຮັບ-ລາຍຈ່າຍ</h2><p class="hint">${one ? `ວັນທີ ${dmy(to)}` : `ຈາກວັນທີ ${dmy(from)} ຫາ ${dmy(to)}`} · ໜ່ວຍເປັນກີບ</p></div>
       <div class="tools tight">${cashAdd()}</div></div>
@@ -501,8 +539,8 @@ function cashPage() {
     ${cashTiles(d, title)}
     <div class="cols75"><section class="card"><h3>ລາຍຮັບ ແລະ ລາຍຈ່າຍ ${one ? '7 ມື້' : daily ? 'ແຕ່ລະມື້' : 'ແຕ່ລະເດືອນ'}</h3><p class="hint">${one ? `ຮອດວັນທີ ${dmy(to)}` : title}</p><ul class="keys row"><li><i style="background:${IN_COLOR}"></i><span>ລາຍຮັບ</span><b>${money(bars.reduce((t, w) => t + w.in, 0))}</b></li><li><i style="background:${OUT_COLOR}"></i><span>ລາຍຈ່າຍ</span><b>${money(bars.reduce((t, w) => t + w.out, 0))}</b></li></ul>
       ${bars.some(w => w.in || w.out) ? `<div class="plot"><canvas id="chartCash" role="img" aria-label="${esc(bars.map(w => `${w.name}: ລາຍຮັບ ${w.in}, ລາຍຈ່າຍ ${w.out}`).join('; '))}"></canvas></div>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>'}</section>
-      <section class="card"><h3>ລາຍການ ${title}</h3><p class="hint">${d.waiting.length ? `${d.waiting.length} ບັດຍັງບໍ່ໄດ້ອອກໃບບິນ` : 'ໃບບິນ ແລະ ລາຍການທີ່ບັນທຶກເອງ'}</p>${list.length ? `<ul class="feed scroll" tabindex="0" aria-label="ລາຍການ ${title}">${list.join('')}</ul>` : '<div class="none">ຍັງບໍ່ມີລາຍການ</div>'}</section></div>
-    <section class="card"><h3>${one ? `ແຕ່ລະມື້ໃນເດືອນ ${dmy(to).slice(3)}` : `ແຕ່ລະມື້ ${title}`}</h3><p class="hint">ກົດວັນທີເພື່ອເບິ່ງລາຍການຂອງມື້ນັ້ນ${waiting ? ` · ${waiting} ບັດໃນ${one ? 'ເດືອນ' : 'ຊ່ວງ'}ນີ້ຍັງບໍ່ໄດ້ອອກໃບບິນ, ຍັງບໍ່ນັບເປັນລາຍຮັບ` : ''}</p>${table([['ວັນທີ'], ['ລາຍຮັບ', 'n'], ['ລາຍຈ່າຍ', 'n'], ['ຍອດເຫຼືອ', 'n']], [...rows.map(k => [btn('cash-day', k, dmy(k), 'line'), money(days[k].in), money(days[k].out), net(days[k].in - days[k].out)]), ...(rows.length ? [[`<b>ລວມທັງ${one ? 'ເດືອນ' : 'ໝົດ'}</b>`, `<b>${money(sum('in'))}</b>`, `<b>${money(sum('out'))}</b>`, net(sum('in') - sum('out'))]] : [])], `${one ? 'ເດືອນ' : 'ຊ່ວງ'}ນີ້ຍັງບໍ່ມີລາຍຮັບ-ລາຍຈ່າຍ`)}</section></div>`;
+      <section class="card"><h3>ລາຍການ ${title}</h3><p class="hint">${d.waiting.length ? `${d.waiting.length} ບັດຍັງບໍ່ໄດ້ອອກໃບບິນ` : 'ໃບບິນ ແລະ ລາຍການທີ່ບັນທຶກເອງ'}</p>${xls('ລາຍການ ຮັບ-ຈ່າຍ', entries, entryCols, { days: [from, to], sum: ['', '', 'ລວມ', '', d.in, d.out] })}${list.length ? `<ul class="feed scroll" tabindex="0" aria-label="ລາຍການ ${title}">${list.join('')}</ul>` : '<div class="none">ຍັງບໍ່ມີລາຍການ</div>'}</section></div>
+    <section class="card"><h3>${one ? `ແຕ່ລະມື້ໃນເດືອນ ${dmy(to).slice(3)}` : `ແຕ່ລະມື້ ${title}`}</h3><p class="hint">ກົດວັນທີເພື່ອເບິ່ງລາຍການຂອງມື້ນັ້ນ${waiting ? ` · ${waiting} ບັດໃນ${one ? 'ເດືອນ' : 'ຊ່ວງ'}ນີ້ຍັງບໍ່ໄດ້ອອກໃບບິນ, ຍັງບໍ່ນັບເປັນລາຍຮັບ` : ''}</p>${xls('ສະຫຼຸບ ຮັບ-ຈ່າຍ ແຕ່ລະມື້', rows, [['ວັນທີ', k => k], ['ລາຍຮັບ (ກີບ)', k => days[k].in], ['ລາຍຈ່າຍ (ກີບ)', k => days[k].out], ['ຍອດເຫຼືອ (ກີບ)', k => days[k].in - days[k].out]], { days: [span.at(-1), span[0]], sum: ['ລວມ', sum('in'), sum('out'), sum('in') - sum('out')] })}${table([['ວັນທີ'], ['ລາຍຮັບ', 'n'], ['ລາຍຈ່າຍ', 'n'], ['ຍອດເຫຼືອ', 'n']], [...rows.map(k => [btn('cash-day', k, dmy(k), 'line'), money(days[k].in), money(days[k].out), net(days[k].in - days[k].out)]), ...(rows.length ? [[`<b>ລວມທັງ${one ? 'ເດືອນ' : 'ໝົດ'}</b>`, `<b>${money(sum('in'))}</b>`, `<b>${money(sum('out'))}</b>`, net(sum('in') - sum('out'))]] : [])], `${one ? 'ເດືອນ' : 'ຊ່ວງ'}ນີ້ຍັງບໍ່ມີລາຍຮັບ-ລາຍຈ່າຍ`)}</section></div>`;
 }
 const dashMeds = () => db.medicines.filter(m => m.active && eq(filters.dc, m.category_id) && eq(filters.dt, m.type_id));
 const MED_KPI = { all: ['ຢາທັງໝົດ', 'primary', 'pills'], g: ['ຢາຍັງພຽງພໍ', 'success', 'circle-check'], a: ['ຢາໃກ້ໝົດ', 'warning', 'triangle-exclamation'], r: ['ຢາໝົດແລ້ວ', 'danger', 'circle-xmark'] };
@@ -511,7 +549,7 @@ function viewKpi(id) {
   if (MED_KPI[id]) {
     const [name, tone, ic] = MED_KPI[id], rows = dashMeds().filter(m => id === 'all' || level(m) === id).sort((a, b) => a.qty - b.qty || a.name.localeCompare(b.name));
     const only = [filters.dc, filters.dt].filter(Boolean).map(x => nm(db.options, x)).join(', ');
-    return openForm(`${name}: ${rows.length} ລາຍການ`, (only ? `<p class="hint">ສະເພາະ: ${esc(only)}</p>` : '') + table([['ຊື່ຢາ'], ['ໝວດໝູ່'], ['ລາຄາ (ກີບ)', 'n'], ['ຈຳນວນ', 'n'], ['ສະຖານະ'], ['ວັນໝົດອາຍຸ'], ['', 'act']], rows.map(m => [`<span><b>${esc(medName(m))}</b><small>${esc(m.code)}</small></span>`, esc(nm(db.options, m.category_id)), money(m.price), `<b>${esc(m.qty)}</b>`, badge(TONE[level(m)], LEVEL[level(m)]), `<span class="nw">${esc(m.exp_date || '-')}</span>`, btn('open-same', m.id, 'ປັບຈຳນວນ', 'line')]), 'ບໍ່ມີຢາໃນກຸ່ມນີ້'), null, { size: 'xl', tone, icon: ic });
+    return openForm(`${name}: ${rows.length} ລາຍການ`, (only ? `<p class="hint">ສະເພາະ: ${esc(only)}</p>` : '') + xls(name, rows, medCols()) + table([['ຊື່ຢາ'], ['ໝວດໝູ່'], ['ລາຄາ (ກີບ)', 'n'], ['ຈຳນວນ', 'n'], ['ສະຖານະ'], ['ວັນໝົດອາຍຸ'], ['', 'act']], rows.map(m => [`<span><b>${esc(medName(m))}</b><small>${esc(m.code)}</small></span>`, esc(nm(db.options, m.category_id)), money(m.price), `<b>${esc(m.qty)}</b>`, badge(TONE[level(m)], LEVEL[level(m)]), `<span class="nw">${esc(m.exp_date || '-')}</span>`, btn('open-same', m.id, 'ປັບຈຳນວນ', 'line')]), 'ບໍ່ມີຢາໃນກຸ່ມນີ້'), null, { size: 'xl', tone, icon: ic });
   }
   const { d, title, list: lines } = cashRange(), list = lines(id === 'net' ? '' : id);
   const [name, tone, ic] = { in: ['ລາຍຮັບ', 'success', 'arrow-trend-up'], out: ['ລາຍຈ່າຍ', 'danger', 'arrow-trend-down'], net: ['ຍອດເຫຼືອ', 'primary', 'wallet'] }[id];
@@ -539,6 +577,7 @@ const VIEWS = {
     const plot = (id, rows, style = '') => rows.some(r => r[1]) ? `<div class="plot"${style}><canvas id="${id}" role="img" aria-label="${esc(rows.map(r => r[0] + ' ' + r[1]).join(', '))}"></canvas></div>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>';
     const panel = (title, sub, html, cls = '') => `<section class="card ${cls}"><h3>${title}</h3><p class="hint">${sub}</p>${html}</section>`;
     const key = (color, name, n, all) => `<li><i style="background:${color}"></i><span>${esc(name)}</span><b>${n}</b>${all === undefined ? '' : `<small>${share(n, all)}%</small>`}</li>`;
+    const count = (a, s) => bills.filter(b => b.animal_id === a.id && (!s || b.status_id === s.id)).length;
     const dot = (hue, ic) => `<i class="dot ${hue}">${icon(ic)}</i>`, hueOf = id => HUES[db.animals.findIndex(a => a.id === id) % HUES.length] || HUES[0];
     const feed = (rows, empty) => rows.length ? `<ul class="feed">${rows.join('')}</ul>` : `<div class="none">${empty}</div>`;
     return `<div class="dash"><div class="top"><div><h2>ສະຫຼຸບຂໍ້ມູນ ແລະ ສະຖິຕິ</h2><p class="hint">${esc(db.shop.name)} · ຂໍ້ມູນວັນທີ ${esc(db.today)}</p></div></div>` +
@@ -549,9 +588,9 @@ const VIEWS = {
       ${panel('ສະຖິຕິຜົນການປິ່ນປົວສັດ', 'ຈຳນວນຄັ້ງ ແຍກຕາມສະຖານະ', total ? `<div class="ring">${plot('chartTreatment', st.map(s => [s.name, s.n]))}<p><b>${total}</b>ຄັ້ງ</p></div><ul class="keys">${st.map(s => key(s.color, s.name, s.n, total)).join('')}</ul>` : '<div class="plot none">ຍັງບໍ່ມີຂໍ້ມູນ</div>')}</div>
       <div class="cols75">${panel('ສະຖານະຄັງຢາ (Stock Level)', 'ຈຳນວນລາຍການຢາ ແຍກຕາມໝວດໝູ່', `<ul class="keys row">${key(STOCK.g, 'ຢາຍັງພຽງພໍ', lv.g)}${key(STOCK.a, 'ຢາໃກ້ໝົດ', lv.a)}${key(STOCK.r, 'ຢາໝົດແລ້ວ', lv.r)}</ul>${plot('chartStock', cats.map(c => [c.name, c.all]), ` style="height:${Math.max(120, cats.length * 44 + 36)}px"`)}`)}
       ${panel('ນັດໝາຍຕໍ່ໄປ', 'ກວດຄືນ, ວັກຊີນ ແລະ ຖ່າຍພະຍາດ', feed(next.map(d => `<li>${dot(hueOf(d.p.animal_id), 'calendar-check')}<span>${esc(d.p.name || nm(db.animals, d.p.animal_id))}<small>${esc(d.what)}</small></span>${dueTag(d.date)}</li>`), 'ຍັງບໍ່ມີນັດໝາຍ'))}</div>
-      <div class="cols75">${panel(`ຢາໝົດອາຍຸ ຫຼື ໃກ້ໝົດອາຍຸ (${SOON} ມື້)`, 'ຮຽງຕາມວັນໝົດອາຍຸ', table([['ID'], ['ຊື່ຢາ'], ['ຈຳນວນ', 'c'], ['ວັນໝົດອາຍຸ'], ['ເຫດຜົນ']], warn.map(m => [esc(m.code), `<b>${esc(m.name)}</b>`, esc(m.qty), `<span class="nw">${esc(m.exp_date)}</span>`, tag(...expiry(m))]), 'ບໍ່ມີຢາໝົດອາຍຸ ຫຼື ໃກ້ໝົດອາຍຸ'))}
+      <div class="cols75">${panel(`ຢາໝົດອາຍຸ ຫຼື ໃກ້ໝົດອາຍຸ (${SOON} ມື້)`, 'ຮຽງຕາມວັນໝົດອາຍຸ', xls('ຢາໃກ້ໝົດອາຍຸ', warn, medCols()) + table([['ID'], ['ຊື່ຢາ'], ['ຈຳນວນ', 'c'], ['ວັນໝົດອາຍຸ'], ['ເຫດຜົນ']], warn.map(m => [esc(m.code), `<b>${esc(m.name)}</b>`, esc(m.qty), `<span class="nw">${esc(m.exp_date)}</span>`, tag(...expiry(m))]), 'ບໍ່ມີຢາໝົດອາຍຸ ຫຼື ໃກ້ໝົດອາຍຸ'))}
       ${panel('ການປິ່ນປົວຫຼ້າສຸດ', '5 ຄັ້ງຫຼ້າສຸດ', feed(bills.slice(0, 5).map(b => `<li>${dot(hueOf(b.animal_id), 'paw')}<span>${esc(by(db.patients, b.patient_id)?.name || nm(db.animals, b.animal_id))}<small>${esc(visitTitle(b) || b.code)}</small></span><small class="nw">${when(b.visit_at)}</small></li>`), 'ຍັງບໍ່ມີການປິ່ນປົວ'))}</div>` +
-      card(`<h3>ຕາຕະລາງສະຫຼຸບທາງສະຖິຕິການປິ່ນປົວສັດ</h3>${table([['ລຳດັບ', 'c'], ['ຊື່ສັດ'], ['ສັດສ່ວນ'], ['ຈຳນວນທັງໝົດ', 'c'], ...st.map(s => [s.name, 'c'])], used.map((a, i) => { const mine = bills.filter(b => b.animal_id === a.id); return [i + 1, `<b>${esc(a.name)}</b>`, `<span class="share ${hueOf(a.id)}"><i><u style="width:${share(mine.length, bills.length)}%"></u></i><b>${share(mine.length, bills.length)}%</b></span>`, `<b>${mine.length}</b>`, ...st.map(s => `<span class="stat"><i style="background:${s.color}"></i>${mine.filter(b => b.status_id === s.id).length}</span>`)]; }), 'ບໍ່ມີຂໍ້ມູນສະຖິຕິຕາມ Filter ທີ່ເລືອກ')}`) + '</div>';
+      card(`<h3>ຕາຕະລາງສະຫຼຸບທາງສະຖິຕິການປິ່ນປົວສັດ</h3>${xls('ສະຖິຕິການປິ່ນປົວສັດ', used, [['ຊື່ສັດ', a => a.name], ['ສັດສ່ວນ (%)', a => share(count(a), bills.length)], ['ຈຳນວນທັງໝົດ', a => count(a)], ...st.map(s => [s.name, a => count(a, s)])])}${table([['ລຳດັບ', 'c'], ['ຊື່ສັດ'], ['ສັດສ່ວນ'], ['ຈຳນວນທັງໝົດ', 'c'], ...st.map(s => [s.name, 'c'])], used.map((a, i) => { const mine = bills.filter(b => b.animal_id === a.id); return [i + 1, `<b>${esc(a.name)}</b>`, `<span class="share ${hueOf(a.id)}"><i><u style="width:${share(mine.length, bills.length)}%"></u></i><b>${share(mine.length, bills.length)}%</b></span>`, `<b>${mine.length}</b>`, ...st.map(s => `<span class="stat"><i style="background:${s.color}"></i>${mine.filter(b => b.status_id === s.id).length}</span>`)]; }), 'ບໍ່ມີຂໍ້ມູນສະຖິຕິຕາມ Filter ທີ່ເລືອກ')}`) + '</div>';
   },
   bill() {
     const p = by(db.patients, openId); if (p) return patientPage(p);
@@ -561,7 +600,7 @@ const VIEWS = {
   med() {
     const f = filters, rows = db.medicines.filter(m => (!f.mq || has(`${m.name} ${m.trade_name} ${m.lot_no} ${m.code}`, f.mq)) && eq(f.ms, level(m)) && eq(f.mc, m.category_id));
     return top('ຈັດການຂໍ້ມູນຢາ', 'edit-med', 'ເພີ່ມຢາໃໝ່', 'success') + (may('stock') ? '' : '<p class="note">ບັນຊີພະນັກງານນີ້ເພີ່ມຢາ ຫຼື ປັບຈຳນວນ Stock ບໍ່ໄດ້. ເຈົ້າຂອງຮ້ານເປີດສິດໃຫ້ໄດ້ທີ່ໜ້າ "ບັນຊີຮ້ານ".</p>') + lowAlert() + card(`<div class="cols3">${pick('ms', Object.entries(LEVEL).map(([id, name]) => ({ id, name })), '-- ທຸກສະຖານະ Stock --')}${pick('mc', opts('category'), '-- ທຸກໝວດໝູ່ --')}${search('mq', 'ຄົ້ນຫາຊື່ຢາ...')}</div>`) +
-      card(table([['ID'], ['ຊື່ຢາ'], ['ໝວດໝູ່ / ປະເພດ'], ['ລາຄາ'], ['ຈຳນວນ'], ['ສະຖານະ'], ['ວັນຜະລິດ'], ['ວັນໝົດອາຍຸ'], ['ຈັດການ', 'act']], rows.map(m => [`<b>${esc(m.code)}</b>`,
+      card(xls('ຂໍ້ມູນຢາ', rows, medCols()) + table([['ID'], ['ຊື່ຢາ'], ['ໝວດໝູ່ / ປະເພດ'], ['ລາຄາ'], ['ຈຳນວນ'], ['ສະຖານະ'], ['ວັນຜະລິດ'], ['ວັນໝົດອາຍຸ'], ['ຈັດການ', 'act']], rows.map(m => [`<b>${esc(m.code)}</b>`,
         `<span class="withpic">${m.photo ? `<button type="button" class="pic" data-act="view-photo" data-id="${m.id}" aria-label="ເບິ່ງຮູບ ${esc(m.name)}"><img src="${esc(photoUrl(m.photo))}" alt="" loading="lazy"></button>` : `<i class="pic">${icon('pills')}</i>`}<span>${esc(medName(m))}${m.lot_no ? `<small>Lot ${esc(m.lot_no)}</small>` : ''}${m.active ? '' : tag('', 'ປິດໃຊ້ງານ')}${m.instruction ? '' : '<small>ຂໍ້ກຳກັບການໃຊ້: UNVERIFIED</small>'}</span></span>`, esc(`${nm(db.options, m.category_id)} (${nm(db.options, m.type_id)})`), `<span class="nw">${money(m.price)} ກີບ</span>`, `<b>${esc(m.qty)}</b>`, badge(TONE[level(m)], LEVEL[level(m)]),
         `<small class="nw">${esc(m.mfg_date || '-')}</small>`, `<span><small class="nw">${esc(m.exp_date || '-')}</small>${m.exp_date ? tag(...expiry(m)) : ''}</span>`, iconBtn('stock-log', m.id, 'clock-rotate-left', 'ປະຫວັດ Stock', 'info') + editDel('med', m.id)]), 'ບໍ່ພົບຢາ'), 'flush');
   },
@@ -569,21 +608,22 @@ const VIEWS = {
   animal() {
     const f = filters, rows = db.animals.filter(a => (!f.aq || has(a.name, f.aq)) && eq(f.at, a.type_id));
     return top('ຈັດການຂໍ້ມູນສັດ', 'edit-animal', 'ເພີ່ມຂໍ້ມູນສັດໃໝ່', 'warning') + card(`<div class="cols2">${pick('at', opts('animaltype'), '-- ທຸກປະເພດສັດ --')}${search('aq', 'ຄົ້ນຫາຊື່ສັດ...')}</div>`) +
-      card(table([['ID'], ['ຊື່ສັດ / ສາຍພັນ'], ['ປະເພດສັດ'], ['ຈັດການ', 'act']], rows.map(a => [`<b>${esc(a.code)}</b>`, esc(a.name), badge('secondary', nm(db.options, a.type_id)), editDel('animal', a.id)]), 'ບໍ່ພົບສັດ'), 'flush');
+      card(xls('ຂໍ້ມູນສັດ', rows, [...codeCols('ຊື່ສັດ / ສາຍພັນ'), ['ປະເພດສັດ', a => nm(db.options, a.type_id)]]) + table([['ID'], ['ຊື່ສັດ / ສາຍພັນ'], ['ປະເພດສັດ'], ['ຈັດການ', 'act']], rows.map(a => [`<b>${esc(a.code)}</b>`, esc(a.name), badge('secondary', nm(db.options, a.type_id)), editDel('animal', a.id)]), 'ບໍ່ພົບສັດ'), 'flush');
   },
   dist() {
     const f = filters, code = d => by(db.provinces, d.province_id)?.code ?? '-';
-    return `<h2 class="sr">ຈັດການແຂວງ/ເມືອງ</h2><div class="cols57">${card(cardTop('ຂໍ້ມູນແຂວງ', 'edit-prov', 'ເພີ່ມແຂວງ') + search('pq', 'ຄົ້ນຫາແຂວງ...') +
-      table([['ID'], ['ຊື່ແຂວງ'], ['ຈັດການ', 'act']], db.provinces.filter(p => !f.pq || has(p.name, f.pq)).map(p => [`<b>${esc(p.code)}</b>`, esc(p.name), editDel('prov', p.id)]), 'ບໍ່ພົບແຂວງ'))}${card(cardTop('ຂໍ້ມູນເມືອງ', 'edit-dist', 'ເພີ່ມເມືອງ') + search('dq', 'ຄົ້ນຫາເມືອງ...') +
-      table([['ID'], ['ຊື່ເມືອງ'], ['ລະຫັດແຂວງ'], ['ຈັດການ', 'act']], db.districts.filter(d => !f.dq || has(d.name + ' ' + code(d), f.dq)).map(d => [`<b>${esc(d.code)}</b>`, esc(d.name), `<span title="${esc(nm(db.provinces, d.province_id))}">${esc(code(d))}</span>`, editDel('dist', d.id)]), 'ບໍ່ພົບເມືອງ'))}</div>`;
+    const provs = db.provinces.filter(p => !f.pq || has(p.name, f.pq)), dists = db.districts.filter(d => !f.dq || has(d.name + ' ' + code(d), f.dq));
+    return `<h2 class="sr">ຈັດການແຂວງ/ເມືອງ</h2><div class="cols57">${card(cardTop('ຂໍ້ມູນແຂວງ', 'edit-prov', 'ເພີ່ມແຂວງ') + search('pq', 'ຄົ້ນຫາແຂວງ...') + xls('ແຂວງ', provs, codeCols('ຊື່ແຂວງ')) +
+      table([['ID'], ['ຊື່ແຂວງ'], ['ຈັດການ', 'act']], provs.map(p => [`<b>${esc(p.code)}</b>`, esc(p.name), editDel('prov', p.id)]), 'ບໍ່ພົບແຂວງ'))}${card(cardTop('ຂໍ້ມູນເມືອງ', 'edit-dist', 'ເພີ່ມເມືອງ') + search('dq', 'ຄົ້ນຫາເມືອງ...') + xls('ເມືອງ', dists, [...codeCols('ຊື່ເມືອງ'), ['ລະຫັດແຂວງ', code], ['ແຂວງ', d => nm(db.provinces, d.province_id)]]) +
+      table([['ID'], ['ຊື່ເມືອງ'], ['ລະຫັດແຂວງ'], ['ຈັດການ', 'act']], dists.map(d => [`<b>${esc(d.code)}</b>`, esc(d.name), `<span title="${esc(nm(db.provinces, d.province_id))}">${esc(code(d))}</span>`, editDel('dist', d.id)]), 'ບໍ່ພົບເມືອງ'))}</div>`;
   },
   option() {
-    const box = k => { const q = filters['s_' + k[0]]; return card(cardTop(k[1], 'edit-option', 'ເພີ່ມ', k[0]) + search('s_' + k[0], 'ຄົ້ນຫາ...') + table([['ID'], [k[2]], ['ຈັດການ', 'act']], opts(k[0]).filter(o => !q || has(o.name, q)).map(o => [`<b>${esc(o.code)}</b>`, esc(o.name), editDel('option', o.id, k[0])]), 'ບໍ່ພົບຂໍ້ມູນ')); };
+    const box = k => { const q = filters['s_' + k[0]], rows = opts(k[0]).filter(o => !q || has(o.name, q)); return card(cardTop(k[1], 'edit-option', 'ເພີ່ມ', k[0]) + search('s_' + k[0], 'ຄົ້ນຫາ...') + xls(k[1], rows, codeCols(k[2])) + table([['ID'], [k[2]], ['ຈັດການ', 'act']], rows.map(o => [`<b>${esc(o.code)}</b>`, esc(o.name), editDel('option', o.id, k[0])]), 'ບໍ່ພົບຂໍ້ມູນ')); };
     return top('ຈັດການໝວດໝູ່ຢາ, ປະເພດຢາ, ປະເພດສັດ, ສະຖານະຢາໃນ Stock ແລະ ສະຖານະການປິ່ນປົວສັດ') + `<div class="cols3">${KINDS.slice(0, 3).map(box).join('')}</div><div class="cols2">${box(KINDS[3])}${card(`<div class="top"><h3 class="blue">ສະຖານະ Stock ຢາ</h3><span class="lock">${icon('lock')}ລະບົບຕັ້ງໃຫ້ເອງ</span></div>` +
       table([['ID'], ['ຊື່ສະຖານະ'], ['ເງື່ອນໄຂ']], [['SS-001', 'g', `ຈຳນວນຫຼາຍກວ່າ ${LOW}`], ['SS-002', 'a', `ຈຳນວນ ${LOW} ລົງມາ`], ['SS-003', 'r', 'ຈຳນວນ 0']].map(r => [`<b>${r[0]}</b>`, badge(TONE[r[1]], LEVEL[r[1]]), r[2]])))}</div>`;
   },
-  data: () => top('ຖານຂໍ້ມູນ') + '<p>ດາວໂຫຼດແຕ່ລະຕາຕະລາງເປັນ CSV ເພື່ອສຳຮອງ ຫຼື ເປີດໃນ Excel.</p>' + card(table([['ຕາຕະລາງ'], ['ຈຳນວນແຖວ', 'n'], ['', 'act']], TABLES.map(t => [`<b>${t[1]}</b>`, db[t[0]].length, btn('csv', t[0], icon('download') + 'ດາວໂຫຼດ CSV', 'line')])), 'flush') +
-    card('<h3>ປະຫວັດສະຕັອກຫຼ້າສຸດ</h3>' + table([['ເວລາ'], ['ຢາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ລາຍລະອຽດ'], ['ບັນຊີ']], db.movements.slice(0, 50).map(m => [when(m.created_at, true), `<b>${esc(nm(db.medicines, m.medicine_id))}</b>`, (m.qty > 0 ? '+' : '') + esc(m.qty), moveText(m), esc(m.actor_name || '-')]))),
+  data: () => top('ຖານຂໍ້ມູນ') + '<p>ດາວໂຫຼດແຕ່ລະຕາຕະລາງເປັນ Excel ເພື່ອເກັບສຳຮອງ.</p>' + card(table([['ຕາຕະລາງ'], ['ຈຳນວນແຖວ', 'n'], ['', 'act']], TABLES.map(t => [`<b>${t[1]}</b>`, db[t[0]].length, rawXls(t)])), 'flush') +
+    card('<h3>ປະຫວັດສະຕັອກຫຼ້າສຸດ</h3>' + xls('ປະຫວັດສະຕັອກ', () => allRows(() => sb.from('stock_movements').select('*')), moveCols) + table([['ເວລາ'], ['ຢາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ລາຍລະອຽດ'], ['ບັນຊີ']], db.movements.slice(0, 50).map(m => [when(m.created_at, true), `<b>${esc(nm(db.medicines, m.medicine_id))}</b>`, (m.qty > 0 ? '+' : '') + esc(m.qty), moveText(m), esc(m.actor_name || '-')]))),
   log: () => logPage(),
   site: () => top('ຊື່ເວັບ ແລະ ເບີໂທ') + `<form data-form="site" class="card grid">${field('name', 'ຊື່ເວັບໄຊ', info.name, 'required maxlength="120"', 'full')}${field('phone', 'ເບີໂທ (ສະແດງຢູ່ລຸ່ມສຸດຂອງເວັບ)', info.phone, 'type="tel"', 'full')}<div class="full">${err}<button class="main">ບັນທຶກ</button></div></form>`
 };
@@ -592,7 +632,7 @@ const VIEWS = {
 const moveText = m => `<span>${esc(m.reason)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span>`;
 async function stockLog(id) {
   const m = by(db.medicines, id), rows = await run(sb.from('stock_movements').select('*').eq('medicine_id', id).order('id', { ascending: false }).limit(200));
-  openForm('ປະຫວັດ Stock: ' + medName(m), `<p class="hint">ຍັງເຫຼືອ ${esc(m.qty)}. ສະແດງ 200 ຄັ້ງຫຼ້າສຸດ. ລາຍການກ່ອນມີບັນຊີພະນັກງານ ບໍ່ມີຊື່ຜູ້ເຮັດ.</p>` + table([['ເວລາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ບັນຊີ'], ['ລາຍລະອຽດ']], rows.map(x => [`<span class="nw">${when(x.created_at, true)}</span>`, `<b class="nw ${x.qty > 0 ? 'plus' : 'minus'}">${x.qty > 0 ? '+' : ''}${esc(x.qty)}</b>`, `<b>${esc(x.actor_name || '-')}</b>`, moveText(x)]), 'ຍັງບໍ່ມີການເຄື່ອນໄຫວ'), null, { size: 'lg', tone: 'info', icon: 'clock-rotate-left' });
+  openForm('ປະຫວັດ Stock: ' + medName(m), `<p class="hint">ຍັງເຫຼືອ ${esc(m.qty)}. ສະແດງ 200 ຄັ້ງຫຼ້າສຸດ. ລາຍການກ່ອນມີບັນຊີພະນັກງານ ບໍ່ມີຊື່ຜູ້ເຮັດ.</p>` + (rows.length ? xls(`ປະຫວັດ Stock ${m.name}`, () => allRows(() => sb.from('stock_movements').select('*').eq('medicine_id', id)), moveCols) : '') + table([['ເວລາ'], ['ເຂົ້າ / ອອກ', 'n'], ['ບັນຊີ'], ['ລາຍລະອຽດ']], rows.map(x => [`<span class="nw">${when(x.created_at, true)}</span>`, `<b class="nw ${x.qty > 0 ? 'plus' : 'minus'}">${x.qty > 0 ? '+' : ''}${esc(x.qty)}</b>`, `<b>${esc(x.actor_name || '-')}</b>`, moveText(x)]), 'ຍັງບໍ່ມີການເຄື່ອນໄຫວ'), null, { size: 'lg', tone: 'info', icon: 'clock-rotate-left' });
 }
 const LOG_TABLES = { medicines: 'ຢາ', bills: 'ບັດປິ່ນປົວ', patients: 'ຂໍ້ມູນສັດປ່ວຍ', owners: 'ເຈົ້າຂອງສັດ', preventions: 'ວັກຊີນ / ຖ່າຍພະຍາດ', cash_entries: 'ລາຍຮັບ-ລາຍຈ່າຍ', animals: 'ຊະນິດສັດ', options: 'ຕົວເລືອກ', provinces: 'ແຂວງ', districts: 'ເມືອງ', shops: 'ຂໍ້ມູນຮ້ານ', shop_staff: 'ບັນຊີພະນັກງານ', intakes: 'ແບບຟອມຈາກລູກຄ້າ' };
 const LOG_ACTS = { add: ['success', 'ເພີ່ມ'], edit: ['warning', 'ແກ້ໄຂ'], delete: ['danger', 'ລົບ'], stock: ['info', 'ປັບ Stock'] };
@@ -617,19 +657,26 @@ function logDetail(l) {
   return (l.note ? `<p class="lognote">${esc(l.note)}</p>` : '') + (['add', 'delete'].includes(l.action) && keys.length > 3 ? `<details><summary>ເບິ່ງຂໍ້ມູນ ${keys.length} ຊ່ອງ</summary>${list}</details>` : list);
 }
 const LOG_PAGE = 50;
-async function loadLogs(more) {
-  const f = filters, was = more ? logs : [];
-  let q = sb.from('activity_log').select('*').order('id', { ascending: false }).limit(LOG_PAGE + 1);
-  if (was.length) q = q.lt('id', was.at(-1).id);
+function logQuery() {
+  const f = filters; let q = sb.from('activity_log').select('*');
   if (f.lw) q = q.eq('actor_name', f.lw);
   if (f.lt) q = q.eq('table_name', f.lt);
   if (f.ld) q = q.gte('at', f.ld + 'T00:00:00+07:00').lte('at', f.ld + 'T23:59:59.999+07:00');
+  return q;
+}
+const LOG_ROLES = { owner: 'ເຈົ້າຂອງ', staff: 'ພະນັກງານ', system: 'ອັດຕະໂນມັດ' };
+const logText = l => [l.note, ...Object.keys(COLS).filter(k => k in l.changes).map(k => { const v = i => logValue(k, l.changes[k][i]); return `${COLS[k]}: ${l.action === 'add' ? v(1) : l.action === 'delete' ? v(0) : `${v(0)} → ${v(1)}`}`; })].filter(Boolean).join('\n');
+const logCols = [['ເວລາ', l => when(l.at, true)], ['ບັນຊີ', l => l.actor_name], ['ໜ້າທີ່', l => LOG_ROLES[l.actor_role]], ['ເຮັດຫຍັງ', l => LOG_ACTS[l.action][1]], ['ຂໍ້ມູນ', l => LOG_TABLES[l.table_name] || l.table_name], ['ລາຍການ', l => l.label], ['ລາຍລະອຽດ', logText]];
+async function loadLogs(more) {
+  const f = filters, was = more ? logs : [];
+  let q = logQuery().order('id', { ascending: false }).limit(LOG_PAGE + 1);
+  if (was.length) q = q.lt('id', was.at(-1).id);
   const key = JSON.stringify([f.lw, f.lt, f.ld]), rows = await run(q);
   if (key !== JSON.stringify([f.lw, f.lt, f.ld])) return; // ປ່ຽນຕົວກອງໃນລະຫວ່າງໂຫຼດ
   logMore = rows.length > LOG_PAGE; logs = [...was, ...rows.slice(0, LOG_PAGE)];
   if ($('logs')) { $('logs').innerHTML = logRows(); }
 }
-const logRows = () => !logs ? '<div class="none">ກຳລັງໂຫຼດ...</div>' : table([['ເວລາ'], ['ບັນຊີ'], ['ເຮັດຫຍັງ'], ['ລາຍລະອຽດ']], logs.map(l => [`<span class="nw">${when(l.at, true)}</span>`, `<span><b>${esc(l.actor_name)}</b><small>${{ owner: 'ເຈົ້າຂອງ', staff: 'ພະນັກງານ', system: 'ອັດຕະໂນມັດ' }[l.actor_role]}</small></span>`,
+const logRows = () => !logs ? '<div class="none">ກຳລັງໂຫຼດ...</div>' : (logs.length ? xls('ປະຫວັດການແກ້ໄຂ', () => allRows(logQuery), logCols, filters.ld ? { days: [filters.ld, filters.ld] } : {}) : '') + table([['ເວລາ'], ['ບັນຊີ'], ['ເຮັດຫຍັງ'], ['ລາຍລະອຽດ']], logs.map(l => [`<span class="nw">${when(l.at, true)}</span>`, `<span><b>${esc(l.actor_name)}</b><small>${LOG_ROLES[l.actor_role]}</small></span>`,
   `<span>${badge(...LOG_ACTS[l.action])}<small>${esc(LOG_TABLES[l.table_name] || l.table_name)}</small><b>${esc(l.label)}</b></span>`, `<div class="logbox">${logDetail(l) || '-'}</div>`]), 'ຍັງບໍ່ມີປະຫວັດ') + (logMore ? `<p class="more">${btn('more-logs', '', 'ເບິ່ງເພີ່ມ', 'line')}</p>` : '');
 function logPage() {
   if (!logs) loadLogs().catch(x => toast(x.message));
@@ -973,14 +1020,12 @@ function printReceipt(b, p, lines, r, paper) {
   box.querySelector('style').textContent = `@page{size:${size};margin:${paper === 'roll' ? '4mm' : paper === 'A5' ? '10mm' : '15mm'}}`;
   setTimeout(() => window.print()); // ໃຫ້ຟອມປິດກ່ອນ
 }
-function csv(key) {
+/* ຕາຕະລາງດິບຂອງຖານຂໍ້ມູນ: ທຸກຖັນ, ລະຫັດອ້າງອີງປ່ຽນເປັນຊື່ */
+const RAW = { id: 'ເລກໃນຖານຂໍ້ມູນ', bill_id: 'ບັດປິ່ນປົວ', medicine_id: 'ຢາ', created_at: 'ບັນທຶກເມື່ອ', updated_at: 'ແກ້ໄຂເມື່ອ', dose: 'ຂະໜາດຕໍ່ຄັ້ງ', times: 'ຄວາມຖີ່', unit: 'ຫົວໜ່ວຍ', route: 'ວິທີໃຫ້', start_date: 'ວັນເລີ່ມຢາ', end_date: 'ວັນຢຸດຢາ', advice: 'ຄຳແນະນຳ', reason: 'ລາຍລະອຽດ', actor_name: 'ບັນຊີ' };
+function rawXls([key, title]) {
   const names = { category_id: db.options, type_id: db.options, status_id: db.options, animal_id: db.animals, owner_id: db.owners, patient_id: db.patients, medicine_id: db.medicines, district_id: db.districts, province_id: db.provinces };
-  const rows = db[key]; if (!rows.length) return toast('ຕາຕະລາງນີ້ຍັງຫວ່າງ');
-  const cols = Object.keys(rows[0]);
-  /* ຂໍ້ຄວາມທີ່ຂຶ້ນຕົ້ນດ້ວຍ = + - @ ຖືກໃສ່ ' ເພື່ອບໍ່ໃຫ້ Excel ເຮັດວຽກເປັນສູດ */
-  const cell = v => { let s = v && typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const text = [cols.map(c => cell(c.replace(/_id$/, names[c] ? '_name' : '_id'))), ...rows.map(r => cols.map(c => cell(names[c] ? nm(names[c], r[c]) : r[c])))].map(r => r.join(',')).join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = `${key}-${db.today}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  const value = (c, v) => v === null || v === undefined ? '' : names[c] ? nm(names[c], v) : c === 'bill_id' ? by(db.bills, v)?.code ?? v : /_at$/.test(c) ? when(v, true) : typeof v === 'boolean' ? (v ? 'ແມ່ນ' : 'ບໍ່') : ['receipt', 'photos'].includes(c) ? logValue(c, v) : typeof v === 'object' ? JSON.stringify(v) : { kind: LOG_KINDS, sex: SEX, neutered: NEUTER }[c]?.[v] ?? v;
+  return xls('ຕາຕະລາງ ' + title, db[key], Object.keys(db[key][0] || {}).map(c => [RAW[c] || COLS[c] || c, r => value(c, r[c])]));
 }
 
 /* ========== ເສັ້ນທາງ ແລະ ເຫດການ ========== */
@@ -1109,7 +1154,7 @@ document.addEventListener('click', async e => {
   else if (act === 'cash-range') { filters.cf = id; filters.ct = kind; draw(false); document.querySelector('.range [aria-pressed=true]')?.focus(); }
   else if (act === 'find-range') { filters[kind + 'f'] = filters[kind + 't'] = id; draw(false); document.querySelector('.range [aria-pressed=true]')?.focus(); }
   else if (act === 'cash-day') { filters.cf = filters.ct = id; draw(false); scrollTo(0, 0); }
-  else if (act === 'csv') csv(id);
+  else if (act === 'xls') { b.disabled = true; saveXls(id).catch(x => toast(x.message)).finally(() => { b.disabled = false; }); }
   else if (verb === 'edit') EDIT[what](id, kind);
   else if (verb === 'del') openForm('ຢືນຢັນການລົບ', `<p>${DEL[what][0]}</p>`, () => DEL[what][1](id), { size: 'sm', tone: 'danger', ok: 'ລົບ' });
 });
