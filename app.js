@@ -523,14 +523,15 @@ async function pullForms() {
 setInterval(() => pullForms().catch(() => {}), 45000); document.addEventListener('visibilitychange', () => pullForms().catch(() => {}));
 
 /* ---------- ລິ້ງໃຫ້ລູກຄ້າເບິ່ງປະຫວັດສັດຂອງຕົນ (pet.html) ---------- */
-/* 1 ເຈົ້າຂອງ = 1 ລິ້ງ, ອ່ານຢ່າງດຽວ. ລະຫັດຢູ່ຫຼັງ # ຈຶ່ງບໍ່ຖືກສົ່ງໄປຫາ server ທີ່ເກັບໜ້າເວັບ. ເບິ່ງ 017_owner_links.sql */
+/* 1 ເຈົ້າຂອງ = 1 ລິ້ງ, ອ່ານຢ່າງດຽວ. ລະຫັດຢູ່ຫຼັງ # ຈຶ່ງບໍ່ຖືກສົ່ງໄປຫາ server ທີ່ເກັບໜ້າເວັບ. ລູກຄ້າຍັງຕ້ອງໃສ່ຊື່ ແລະ ລະຫັດສັດ. ເບິ່ງ 017_owner_links.sql ແລະ 018_owner_login.sql */
 const petLink = code => `${new URL('pet.html', location.href.split('#')[0])}#${code}`;
 async function linkForm(id) {
   const o = by(db.owners, id), pets = db.patients.filter(p => p.owner_id === o.id), url = petLink(await run(sb.rpc('owner_link', { p_owner: o.id })));
   openForm('ລິ້ງປະຫວັດສັດຂອງ ' + o.name, `<p>ສົ່ງລິ້ງນີ້ໃຫ້ <b>${esc(o.name)}</b> ເບິ່ງປະຫວັດການປິ່ນປົວ ແລະ ວັກຊີນດ້ວຍຕົນເອງ. ລູກຄ້າບໍ່ຕ້ອງມີບັນຊີ, ແກ້ຂໍ້ມູນບໍ່ໄດ້ ແລະ ບໍ່ເຫັນລະບົບຂອງຮ້ານ.</p>
     <div class="petlink"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><div class="tools tight">${btn('pet-copy', url, icon('copy') + 'ສຳເນົາລິ້ງ', 'main success')}${navigator.share ? btn('pet-share', url, 'ແບ່ງປັນ...', '', o.name) : ''}</div></div>
-    <p><b>ລູກຄ້າຈະເຫັນສັດ ${pets.length} ໂຕ:</b> ${esc(pets.map(p => p.name).join(', '))}. ບັນທຶກໃໝ່ຈະຂຶ້ນໃນລິ້ງນີ້ເອງ, ບໍ່ຕ້ອງສົ່ງໃໝ່.</p>
-    <p class="note">ໃຜມີລິ້ງນີ້ກໍ່ເບິ່ງໄດ້ ຈຶ່ງສົ່ງໃຫ້ສະເພາະເຈົ້າຂອງ. ຖ້າສົ່ງຜິດຄົນ ໃຫ້ກົດ "ປ່ຽນລິ້ງໃໝ່" ຫຼື "ປິດລິ້ງ".</p>
+    <p><b>ລູກຄ້າຈະເຫັນສັດ ${pets.length} ໂຕ.</b> ບັນທຶກໃໝ່ຈະຂຶ້ນໃນລິ້ງນີ້ເອງ, ບໍ່ຕ້ອງສົ່ງໃໝ່.</p>
+    <div class="petpass"><b>ລູກຄ້າໃສ່ເພື່ອເຂົ້າເບິ່ງ</b>${factList([['ຊື່ລູກຄ້າ', o.name], ['ລະຫັດສັດ', pets.map(p => `${p.code} (${p.name})`).join(', ')]])}${pets.length > 1 ? '<p class="hint">ໃຊ້ລະຫັດໂຕໃດກໍ່ໄດ້.</p>' : ''}</div>
+    <p class="note">ບອກລະຫັດສັດໃຫ້ລູກຄ້າທາງປາກ ຫຼື ໂທລະສັບ, ຢ່າສົ່ງພ້ອມລິ້ງ. ຖ້າສົ່ງລິ້ງຜິດຄົນ ໃຫ້ກົດ "ປ່ຽນລິ້ງໃໝ່" ຫຼື "ປິດລິ້ງ".</p>
     <div class="tools tight">${btn('pet-renew', o.id, 'ປ່ຽນລິ້ງໃໝ່')}${btn('pet-off', o.id, 'ປິດລິ້ງ', 'bad')}</div>`, null, { tone: 'success', icon: 'globe' });
 }
 /* ປ່ອງບັງ toast ຢູ່, ຈຶ່ງບອກຜົນໃນປຸ່ມ */

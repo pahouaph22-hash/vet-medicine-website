@@ -39,6 +39,13 @@ summary::after{content:"";flex:none;width:9px;height:9px;border:solid var(--soft
 .meds li{margin-top:8px;padding:12px 14px;border-radius:12px;background:#f5f2e9;overflow-wrap:anywhere}.meds div{display:flex;justify-content:space-between;gap:12px}.meds small{white-space:nowrap}.meds .advice{color:var(--leaf2);font-weight:600}
 .shot{display:flex;gap:14px;padding:14px 18px}.shot div>*{display:block;overflow-wrap:anywhere}.dot{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:12px;background:#e6ecdf;color:var(--leaf2);font-size:18px}
 .empty{padding:32px 16px;text-align:center;color:var(--soft)}.foot{margin-top:24px;font-size:14px;color:var(--soft);text-align:center}
+#out{min-height:44px;margin-top:8px;padding:6px 18px;border:1px solid #8f9a87;border-radius:99px;background:#fff}
+.login{max-width:430px;margin:5vh auto 0;padding:30px 24px;border:1px solid var(--line);border-radius:22px;background:#fff;box-shadow:0 14px 40px #5a482718}
+.login .paw{font-size:44px;line-height:1;color:var(--leaf)}.login h1{margin-top:8px;font-size:25px;line-height:1.45}.login>p{color:var(--soft)}
+.login label{display:block;margin-top:16px;font-weight:600}.login input{width:100%;min-height:50px;margin-top:4px;padding:6px 14px;border:1px solid #8f9a87;border-radius:10px;background:#fffefa;color:inherit;font:inherit;font-weight:400}
+#eye{min-height:44px;padding:4px 0;border:0;background:none;color:var(--leaf2);text-decoration:underline;font-size:15px}
+.login .err{margin:4px 0 12px;padding:10px 14px;border-radius:10px;background:#ffe6e9;color:var(--red)}
+.login .go{width:100%;min-height:52px;border:0;border-radius:10px;background:var(--leaf);color:#fff;font-weight:700}.login .go:hover{background:var(--leaf2)}.login .go:disabled{opacity:.6}.login .hint{margin-top:14px;font-size:14px}
 .foot b{display:inline-block}
 .stop{margin-top:10vh;padding:36px 24px;border:1px solid var(--line);border-radius:20px;background:#fff;text-align:center}.stop .paw{font-size:44px;color:var(--leaf)}.stop h1{font-size:26px}
 @media(max-width:420px){.due li{grid-template-columns:1fr auto}.due li span{grid-column:1/-1;grid-row:2}}
