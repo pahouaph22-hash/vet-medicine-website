@@ -118,7 +118,7 @@ const billCols = () => { const pet = b => by(db.patients, b.patient_id); return 
   ...['symptoms', 'duration', 'current_meds', 'weight', 'temp', 'pulse', 'resp', 'exam', 'lab', 'diagnosis', 'treatment', 'result'].map(c => [COLS[c], b => b[c]]),
   ['ຢາທີ່ຈ່າຍ', b => db.items.filter(i => i.bill_id === b.id).map(i => `${medName(by(db.medicines, i.medicine_id))}: ${i.qty} ${i.unit} (${[i.dose, i.route, i.times].filter(Boolean).join(', ')})${i.lot_no ? ` Lot ${i.lot_no}` : ''}`).join('\n')],
   ...['prescriber', 'dispenser', 'next_visit', 'drug_response', 'side_effects', 'home_care'].map(c => [COLS[c], b => b[c]]), ['ສັດຕະວະແພດ', b => b.vet_name], ['ຍອດໃບບິນ (ກີບ)', b => b.receipt ? receiptTotal(b) : '']]; };
-const vacCols = () => [['ວັນທີໃຫ້', v => v.given_on], ['ປະເພດ', v => PREVENT[v.kind]], ['ຊື່ວັກຊີນ / ຢາ', v => v.name], ['Lot', v => v.lot_no], ['ຄັ້ງຕໍ່ໄປ', v => v.next_on], ['ຜູ້ໃຫ້', v => v.vet_name]];
+const vacCols = () => [['ວັນທີໃຫ້', v => v.given_on], ['ປະເພດ', v => PREVENT[v.kind]], ['ຊື່ວັກຊີນ / ຢາ', v => shotName(v)], ['Lot', v => v.lot_no], ['ຄັ້ງຕໍ່ໄປ', v => v.next_on], ['ຜູ້ໃຫ້', v => v.vet_name]];
 const moveCols = [['ເວລາ', m => when(m.created_at, true)], ['ຢາ', m => medName(by(db.medicines, m.medicine_id))], ['ເຂົ້າ / ອອກ', m => m.qty], ['ລາຍລະອຽດ', m => m.reason], ['ໝາຍເຫດ', m => m.note], ['ບັນຊີ', m => m.actor_name]];
 const codeCols = name => [['ID', r => r.code], [name, r => r.name]];
 
@@ -317,6 +317,12 @@ function expiry(m) {
 const medName = m => m ? [m.name, m.strength].filter(Boolean).join(' ') + (m.trade_name ? ` (${m.trade_name})` : '') : '-';
 /* ຊື່ດຽວກັນ ເຖິງຕົວພິມໃຫຍ່/ນ້ອຍ ຫຼື ຍະຫວ່າງຕ່າງກັນ. ຕ້ອງກົງກັບ index medicines_same_name ໃນ 008_medicine_photo.sql */
 const plain = s => s.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+/* ຊື່ວັກຊີນທີ່ຂຽນຕ່າງກັນ ແຕ່ເປັນອັນດຽວກັນ: ນັບ ແລະ ສະແດງເປັນຊື່ດຽວ. ຂໍ້ມູນທີ່ບັນທຶກໄວ້ບໍ່ປ່ຽນ. ທຽບໂດຍບໍ່ສົນໃຈຍະຫວ່າງ, ວັນນະຍຸດ ແລະ ລຳດັບຂອງຊື່ທີ່ຂັ້ນດ້ວຍ +.
+   ເພີ່ມຊື່ໃໝ່: [ຊື່ທີ່ສະແດງ, ...ຊື່ອື່ນທີ່ເປັນອັນດຽວກັນ] */
+const VAC_NAMES = [['ວັກຊີນກັນວໍ້', 'ກັນວໍ້', 'ວັກກັນວໍ້', 'ວັກຊີນວໍ້'], ['ເຕົ້າຮົມເລືອດ+ປາກເປື່ອຍວົງເລັບ', 'ເຕົ້າຮົມເລືອດ+ປາກເປື່ອຍວົງເລົບ']];
+const vacKey = s => plain(s).replace(/[\u0EC8-\u0ECB]/g, '').split('+').sort().join('+');
+const vacSame = new Map(VAC_NAMES.flatMap(names => names.map(n => [vacKey(n), names[0]])));
+const shotName = v => v.kind === 'vaccine' && vacSame.get(vacKey(v.name)) || v.name.trim();
 const sameName = (name, id) => plain(name) && db.medicines.find(m => String(m.id) !== String(id || '') && plain(m.name) === plain(name));
 const place = b => { const d = by(db.districts, b.district_id); return `${b.village}, ${d?.name ?? '-'}, ${nm(db.provinces, d?.province_id)}`; };
 const TABLES = [['medicines', 'ຢາ'], ['owners', 'ເຈົ້າຂອງສັດ'], ['patients', 'ສັດແຕ່ລະໂຕ'], ['bills', 'ບັດປິ່ນປົວ'], ['preventions', 'ວັກຊີນ ແລະ ຖ່າຍພະຍາດ'], ['items', 'ລາຍການຢາໃນບິນ'], ['cash', 'ລາຍຮັບ-ລາຍຈ່າຍ'], ['animals', 'ຊະນິດສັດ'], ['provinces', 'ແຂວງ'], ['districts', 'ເມືອງ'], ['options', 'ຕົວເລືອກ'], ['movements', 'ປະຫວັດສະຕັອກ (200 ຫຼ້າສຸດ)']];
@@ -385,7 +391,7 @@ function dues() {
     const last = visitsOf(p)[0], seen = new Set();
     if (last && ['ເສຍຊີວິດ', 'ສັດຕາຍ'].includes(nm(db.options, last.status_id))) return;
     if (last?.next_visit) out.push({ p, date: last.next_visit, what: 'ກວດຄືນ' + (last.diagnosis ? ': ' + last.diagnosis : '') });
-    db.preventions.filter(v => v.patient_id === p.id).forEach(v => { const k = v.kind + v.name.trim().toLowerCase(); if (!seen.has(k) && v.next_on) out.push({ p, date: v.next_on, what: `${PREVENT[v.kind]}: ${v.name}`, shot: v }); seen.add(k); });
+    db.preventions.filter(v => v.patient_id === p.id).forEach(v => { const k = v.kind + shotName(v).toLowerCase(); if (!seen.has(k) && v.next_on) out.push({ p, date: v.next_on, what: `${PREVENT[v.kind]}: ${shotName(v)}`, shot: v }); seen.add(k); });
   });
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -427,19 +433,19 @@ function finder(k, ph) {
 /* ສັດທີ່ມາສັກວັກຊີນຢ່າງດຽວ ບໍ່ຕ້ອງມີບັດປິ່ນປົວ. ບັນທຶກຜູກກັບສັດແຕ່ລະໂຕ ຈຶ່ງຂຶ້ນໃນປະຫວັດຂອງໂຕນັ້ນເອງ. */
 const petText = p => { const o = ownerOf(p); return `${p.name} ${p.code} ${p.microchip} ${kindOf(p)} ${o.name} ${o.code} ${o.phone}`; };
 const findPet = (p, q) => { const n = digitsOf(q); return has(petText(p), q) || (n.length > 3 && digitsOf(ownerOf(p).phone).includes(n)); };
-const vacText = p => { const v = db.preventions.find(x => x.patient_id === p.id && x.kind === 'vaccine'); return v && `<span>${esc(v.given_on)}<small>ສັກວັກຊີນ: ${esc(v.name)}</small></span>`; };
+const vacText = p => { const v = db.preventions.find(x => x.patient_id === p.id && x.kind === 'vaccine'); return v && `<span>${esc(v.given_on)}<small>ສັກວັກຊີນ: ${esc(shotName(v))}</small></span>`; };
 const petCell = p => `<span><b>${esc(p.name)}</b><small>${esc(p.code)} · ${esc(kindOf(p))}</small></span>`;
 const ownerCell = p => { const o = ownerOf(p); return `<span>${esc(o.name)}<small>${esc(o.phone || 'ບໍ່ມີເບີໂທ')}</small></span>`; };
 function vacPage() {
-  const q = (filters.vq || '').trim(), all = db.preventions.filter(v => v.kind === 'vaccine'), pets = q ? db.patients.filter(p => findPet(p, q)) : [], rows = all.filter(v => inRange('v', v.given_on) && (!q || has(v.name, q) || pets.some(p => p.id === v.patient_id)));
-  const latest = new Set(), newest = new Set(); all.forEach(v => { const k = v.patient_id + '|' + v.name.trim().toLowerCase(); if (!latest.has(k)) newest.add(v.id); latest.add(k); }); // ເຂັມເກົ່າທີ່ສັກຕໍ່ແລ້ວ ບໍ່ຕ້ອງເຕືອນນັດ
+  const q = (filters.vq || '').trim(), all = db.preventions.filter(v => v.kind === 'vaccine'), pets = q ? db.patients.filter(p => findPet(p, q)) : [], rows = all.filter(v => inRange('v', v.given_on) && (!q || has(v.name, q) || has(shotName(v), q) || pets.some(p => p.id === v.patient_id)));
+  const latest = new Set(), newest = new Set(); all.forEach(v => { const k = v.patient_id + '|' + shotName(v).toLowerCase(); if (!latest.has(k)) newest.add(v.id); latest.add(k); }); // ເຂັມເກົ່າທີ່ສັກຕໍ່ແລ້ວ ບໍ່ຕ້ອງເຕືອນນັດ
   return card(`<h3>ສັດເຄີຍມາແລ້ວ? <small class="hint">ຄົ້ນຫາແລ້ວກົດ "ສັກວັກຊີນ", ຈະເພີ່ມໃສ່ປະຫວັດຂອງໂຕນັ້ນເລີຍ</small></h3>${finder('v', 'ພິມ ຊື່ສັດ, ຊື່ເຈົ້າຂອງ, ເບີໂທ, ລະຫັດ ຫຼື ຊື່ວັກຊີນ')}${foundText('v', 'ສັກວັກຊີນ', rows.length, 'ລາຍການ')}`) +
     (q ? card(table([['ລຳດັບ', 'no'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນຫຼ້າສຸດ'], ['', 'act']], pets.slice(0, 10).map((p, i) => [i + 1, petCell(p), ownerCell(p), vacText(p) || 'ຍັງບໍ່ມີບັນທຶກ', btn('edit-vaccination', '', icon('syringe') + 'ສັກວັກຊີນ', 'main primary', p.id)]), 'ບໍ່ພົບສັດໂຕນີ້. ຖ້າມາຄັ້ງທຳອິດ ໃຫ້ກົດ "ເພີ່ມບັດສັກວັກຊີນໃໝ່".'), 'flush') + (pets.length > 10 ? `<p>ສະແດງ 10 ຈາກ ${pets.length} ໂຕ. ພິມໃຫ້ລະອຽດຂຶ້ນ.</p>` : '') : '') +
-    `<h3>ບັນທຶກການສັກວັກຊີນ (${rows.length})</h3>` + card(xls('ບັດສັກວັກຊີນ', rows, [...vacCols(), ...petCols(v => by(db.patients, v.patient_id)), ...ownerCols(v => by(db.patients, v.patient_id))], { k: 'v' }) + table([['ລຳດັບ', 'no'], ['ວັນທີສັກ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['ຄັ້ງຕໍ່ໄປ'], ['ຜູ້ສັກ'], ['ຈັດການ', 'act']], rows.slice(0, 100).map((v, i) => { const p = by(db.patients, v.patient_id); return [i + 1, `<span class="nw">${esc(v.given_on)}</span>`, petCell(p), ownerCell(p), `<span><b>${esc(v.name)}</b>${v.lot_no ? `<small>Lot ${esc(v.lot_no)}</small>` : ''}</span>`, v.next_on ? `<span><span class="nw">${esc(v.next_on)}</span> ${newest.has(v.id) ? dueTag(v.next_on) : ''}</span>` : '-', esc(v.vet_name || '-'),
+    `<h3>ບັນທຶກການສັກວັກຊີນ (${rows.length})</h3>` + card(xls('ບັດສັກວັກຊີນ', rows, [...vacCols(), ...petCols(v => by(db.patients, v.patient_id)), ...ownerCols(v => by(db.patients, v.patient_id))], { k: 'v' }) + table([['ລຳດັບ', 'no'], ['ວັນທີສັກ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['ຄັ້ງຕໍ່ໄປ'], ['ຜູ້ສັກ'], ['ຈັດການ', 'act']], rows.slice(0, 100).map((v, i) => { const p = by(db.patients, v.patient_id); return [i + 1, `<span class="nw">${esc(v.given_on)}</span>`, petCell(p), ownerCell(p), `<span><b>${esc(shotName(v))}</b>${v.lot_no ? `<small>Lot ${esc(v.lot_no)}</small>` : ''}</span>`, v.next_on ? `<span><span class="nw">${esc(v.next_on)}</span> ${newest.has(v.id) ? dueTag(v.next_on) : ''}</span>` : '-', esc(v.vet_name || '-'),
       iconBtn('open-patient', p.id, 'eye', 'ເປີດປະຫວັດ', 'info') + editDel('prevention', v.id, p.id)]; }), ranged('v') ? NO_DAY : q ? 'ບໍ່ມີບັນທຶກວັກຊີນທີ່ກົງກັບການຄົ້ນຫາ' : 'ຍັງບໍ່ມີບັນທຶກ. ກົດ "ເພີ່ມບັດສັກວັກຊີນໃໝ່" ເພື່ອເລີ່ມ.'), 'flush') + (rows.length > 100 ? `<p>ສະແດງ 100 ຈາກ ${rows.length} ລາຍການ. ພິມຄົ້ນຫາເພື່ອຫາອັນອື່ນ.</p>` : '');
 }
 /* ປະຫວັດການປິ່ນປົວ: ການກວດ ແລະ ວັກຊີນ/ຖ່າຍພະຍາດ ຮຽງຕາມວັນທີ, ໃໝ່ສຸດຢູ່ເທິງ */
-const prevLine = v => `<div class="visit shot-line"><b class="nw">${esc(v.given_on)}</b><span>${icon('syringe')}${PREVENT[v.kind]}: ${esc(v.name)}${v.vet_name ? `<small>ຜູ້ໃຫ້: ${esc(v.vet_name)}</small>` : ''}</span>${v.next_on ? `<small class="nw">ຄັ້ງຕໍ່ໄປ ${esc(v.next_on)}</small>` : ''}</div>`;
+const prevLine = v => `<div class="visit shot-line"><b class="nw">${esc(v.given_on)}</b><span>${icon('syringe')}${PREVENT[v.kind]}: ${esc(shotName(v))}${v.vet_name ? `<small>ຜູ້ໃຫ້: ${esc(v.vet_name)}</small>` : ''}</span>${v.next_on ? `<small class="nw">ຄັ້ງຕໍ່ໄປ ${esc(v.next_on)}</small>` : ''}</div>`;
 const SEC = {
   vac: () => vacPage(),
   find() {
@@ -529,7 +535,7 @@ function patientPage(p) {
     ${card(`<h3 class="blue">${icon('user')}ເຈົ້າຂອງ</h3>${factList([['ຊື່', o.name], ['ເບີໂທ', o.phone && `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>`, 1], ['ທີ່ຢູ່', place(o)]])}${btn('edit-patient', '', icon('plus') + 'ເພີ່ມສັດອີກໂຕຂອງເຈົ້າຂອງນີ້', 'line', o.id)}${due.length ? `<h3 class="blue gap">${icon('calendar-check')}ນັດໝາຍ</h3>${due.map(d => `<p class="dueline">${esc(d.date)} ${dueTag(d.date)} ${esc(d.what)}</p>`).join('')}` : ''}`)}</div>
     ${card(`<h3 class="blue">${icon('notes-medical')}ປະຫວັດການປິ່ນປົວ (ກວດ ${vs.length} ຄັ້ງ${prev.length ? `, ວັກຊີນ/ຖ່າຍພະຍາດ ${prev.length} ຄັ້ງ` : ''})</h3>${[...vs.map((b, i) => [when(b.visit_at, true), `<details class="visit"${i ? '' : ' open'}><summary><b class="nw">${when(b.visit_at, true)}</b><span>${esc(visitTitle(b) || b.code)}</span>${b.photos?.length ? `<small class="nw">${icon('camera')} ${b.photos.length} ຮູບ</small>` : ''}${statusBadge(b.status_id)}</summary><div class="vbody">${visitHtml(b)}<div class="vact"><small>${esc(b.code)}</small>${printBtn(b)}${editDel('bill', b.id)}</div></div></details>`]), ...prev.map(v => [v.given_on, prevLine(v)])].sort((a, b) => b[0].localeCompare(a[0])).map(x => x[1]).join('') || '<div class="none">ຍັງບໍ່ເຄີຍກວດ. ກົດ "ກວດຄັ້ງໃໝ່" ເພື່ອບັນທຶກຄັ້ງທຳອິດ.</div>'}`)}
     ${weights.length > 1 ? card(`<h3 class="blue">${icon('weight-scale')}ນ້ຳໜັກແຕ່ລະຄັ້ງ (kg)</h3><div class="plot low"><canvas id="chartWeight" role="img" aria-label="${esc([...weights].reverse().map(b => `${when(b.visit_at)} ${b.weight} kg`).join(', '))}"></canvas></div>`) : ''}
-    ${card(`<h3 class="blue">${icon('syringe')}ວັກຊີນ ແລະ ການຖ່າຍພະຍາດ</h3>${xls(`ວັກຊີນ ແລະ ຖ່າຍພະຍາດ ${p.name} ${p.code}`, prev, vacCols())}${table([['ວັນທີໃຫ້'], ['ປະເພດ'], ['ຊື່'], ['ຄັ້ງຕໍ່ໄປ'], ['Lot'], ['ຜູ້ໃຫ້'], ['ຈັດການ', 'act']], prev.map(v => [`<span class="nw">${esc(v.given_on)}</span>`, badge('secondary', PREVENT[v.kind]), `<b>${esc(v.name)}</b>`, esc(v.next_on || '-'), esc(v.lot_no || '-'), esc(v.vet_name || '-'), editDel('prevention', v.id, p.id)]), 'ຍັງບໍ່ມີບັນທຶກ')}`)}
+    ${card(`<h3 class="blue">${icon('syringe')}ວັກຊີນ ແລະ ການຖ່າຍພະຍາດ</h3>${xls(`ວັກຊີນ ແລະ ຖ່າຍພະຍາດ ${p.name} ${p.code}`, prev, vacCols())}${table([['ວັນທີໃຫ້'], ['ປະເພດ'], ['ຊື່'], ['ຄັ້ງຕໍ່ໄປ'], ['Lot'], ['ຜູ້ໃຫ້'], ['ຈັດການ', 'act']], prev.map(v => [`<span class="nw">${esc(v.given_on)}</span>`, badge('secondary', PREVENT[v.kind]), `<b>${esc(shotName(v))}</b>`, esc(v.next_on || '-'), esc(v.lot_no || '-'), esc(v.vet_name || '-'), editDel('prevention', v.id, p.id)]), 'ຍັງບໍ່ມີບັນທຶກ')}`)}
     <p class="end">${btn('del-patient', p.id, icon('trash') + 'ລົບສັດໂຕນີ້', 'bad')}</p>`;
 }
 
@@ -608,7 +614,7 @@ function vacBoard(months) {
   /* ແກ້ວວັກຊີນ: ລະດັບນ້ຳ = ຈຳນວນຄັ້ງ ທຽບກັບເດືອນທີ່ສັກຫຼາຍສຸດ */
   const bars = months.map(m => ({ ...m, n: at(m.key) })), most = Math.max(4, ...bars.map(m => m.n)), sum = bars.reduce((t, m) => t + m.n, 0);
   const vial = (m, i) => `<button type="button" class="vial" data-act="kpi" data-id="vac:${m.key}" aria-haspopup="dialog" aria-label="${m.name}: ສັກ ${m.n} ຄັ້ງ" style="--v:${(m.n / most).toFixed(3)};--at:${i}"><b>${m.n}</b><span class="glass"><span class="liquid"${m.n ? '' : ' hidden'}><i></i><i></i><i></i><i></i></span></span><small>${m.name}</small></button>`;
-  const names = new Map(); all.filter(v => v.given_on.slice(0, 7) >= months[0].key).forEach(v => { const k = plain(v.name), x = names.get(k) || { name: v.name.trim(), n: 0 }; x.n++; names.set(k, x); });
+  const names = new Map(); all.filter(v => v.given_on.slice(0, 7) >= months[0].key).forEach(v => { const k = plain(shotName(v)), x = names.get(k) || { name: shotName(v), n: 0 }; x.n++; names.set(k, x); });
   const ranked = [...names.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)), rest = ranked.slice(5), kinds = [...ranked.slice(0, 5), ...(rest.length ? [{ name: `ອື່ນໆ (${rest.length} ຊະນິດ)`, n: rest.reduce((t, x) => t + x.n, 0) }] : [])], top1 = Math.max(1, ...kinds.map(x => x.n));
   return `<section class="vac" aria-labelledby="vachead"><div class="top"><h3 id="vachead"><span class="coin" aria-hidden="true">${'<i></i>'.repeat(7)}<b>${icon('syringe')}</b><b>${icon('paw')}</b></span>ສະຫຼຸບການສັກວັກຊີນ</h3><div class="tools tight">${btn('edit-vaccination', '', icon('plus') + 'ເພີ່ມບັດສັກວັກຊີນ', 'main success')}${may('bill') ? '<button type="button" data-tab="bill" data-sec="vac">ເບິ່ງລາຍລະອຽດ</button>' : ''}</div></div>
     <div class="kpi">${tiles.map(t => `<div class="${t[2]}"><i>${icon(t[3])}</i><span>${t[0]}</span><b>${t[1]}</b><small>${t[4]}</small>${cover('vac:' + t[5], t[0])}</div>`).join('')}</div>
@@ -618,10 +624,10 @@ function vacBoard(months) {
 function viewVac(k) {
   const go = p => may('bill') ? iconBtn('open-patient', p.id, 'eye', 'ເປີດປະຫວັດ', 'info') : '', who = v => by(db.patients, v.patient_id), only = filters.da ? `<p class="hint">ສະເພາະ: ${esc(nm(db.options, filters.da))}</p>` : '';
   const show = (name, unit, rows, cols, heads, line, tone, ic) => openForm(`${name}: ${rows.length} ${unit}`, only + xls(name, rows, cols) + table(heads, rows.map(line), 'ບໍ່ມີລາຍການ'), null, { size: 'xl', tone, icon: ic });
-  if (k === 'due') return show('ວັກຊີນທີ່ຮອດກຳນົດສັກຄືນ', 'ລາຍການ', vacDue(), [['ວັນນັດ', d => d.date], ['ວັກຊີນ', d => d.shot.name], ...petCols(d => d.p), ...ownerCols(d => d.p)], [['ວັນນັດ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['', 'act']], d => [`<span><span class="nw">${esc(d.date)}</span> ${dueTag(d.date)}</span>`, petCell(d.p), ownerCell(d.p), `<b>${esc(d.shot.name)}</b>`, go(d.p)], 'warning', 'triangle-exclamation');
+  if (k === 'due') return show('ວັກຊີນທີ່ຮອດກຳນົດສັກຄືນ', 'ລາຍການ', vacDue(), [['ວັນນັດ', d => d.date], ['ວັກຊີນ', d => shotName(d.shot)], ...petCols(d => d.p), ...ownerCols(d => d.p)], [['ວັນນັດ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['', 'act']], d => [`<span><span class="nw">${esc(d.date)}</span> ${dueTag(d.date)}</span>`, petCell(d.p), ownerCell(d.p), `<b>${esc(shotName(d.shot))}</b>`, go(d.p)], 'warning', 'triangle-exclamation');
   const all = vacShots(), cols = [...vacCols(), ...petCols(who), ...ownerCols(who)];
-  if (k === 'pets') { const seen = new Set(), last = all.filter(v => !seen.has(v.patient_id) && seen.add(v.patient_id)); return show('ສັດທີ່ສັກວັກຊີນແລ້ວ', 'ໂຕ', last, cols, [['ສັດ'], ['ເຈົ້າຂອງ'], ['ສັກຫຼ້າສຸດ'], ['ວັກຊີນ'], ['', 'act']], v => [petCell(who(v)), ownerCell(who(v)), `<span class="nw">${esc(v.given_on)}</span>`, `<b>${esc(v.name)}</b>`, go(who(v))], 'primary', 'paw'); }
-  show('ສັກວັກຊີນ ' + (k === 'today' ? 'ມື້ນີ້' : monthName(k)), 'ຄັ້ງ', all.filter(v => v.given_on.startsWith(k === 'today' ? db.today : k)), cols, [['ວັນທີສັກ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['ຜູ້ສັກ'], ['', 'act']], v => [`<span class="nw">${esc(v.given_on)}</span>`, petCell(who(v)), ownerCell(who(v)), `<b>${esc(v.name)}</b>`, esc(v.vet_name || '-'), go(who(v))], 'success', 'syringe');
+  if (k === 'pets') { const seen = new Set(), last = all.filter(v => !seen.has(v.patient_id) && seen.add(v.patient_id)); return show('ສັດທີ່ສັກວັກຊີນແລ້ວ', 'ໂຕ', last, cols, [['ສັດ'], ['ເຈົ້າຂອງ'], ['ສັກຫຼ້າສຸດ'], ['ວັກຊີນ'], ['', 'act']], v => [petCell(who(v)), ownerCell(who(v)), `<span class="nw">${esc(v.given_on)}</span>`, `<b>${esc(shotName(v))}</b>`, go(who(v))], 'primary', 'paw'); }
+  show('ສັກວັກຊີນ ' + (k === 'today' ? 'ມື້ນີ້' : monthName(k)), 'ຄັ້ງ', all.filter(v => v.given_on.startsWith(k === 'today' ? db.today : k)), cols, [['ວັນທີສັກ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ວັກຊີນ'], ['ຜູ້ສັກ'], ['', 'act']], v => [`<span class="nw">${esc(v.given_on)}</span>`, petCell(who(v)), ownerCell(who(v)), `<b>${esc(shotName(v))}</b>`, esc(v.vet_name || '-'), go(who(v))], 'success', 'syringe');
 }
 /* ກົດກ່ອງຕົວເລກ: ສະແດງລາຍການທີ່ປະກອບເປັນຕົວເລກນັ້ນ */
 function viewKpi(id) {
@@ -920,7 +926,7 @@ function showSame(name) {
 }
 /* ຊ່ອງຂອງບັນທຶກວັກຊີນ/ຖ່າຍພະຍາດ. kind = ລະບຸປະເພດໄວ້ແລ້ວ, ບໍ່ຕ້ອງຖາມ. ຊື່ຊ່ອງແມ່ນ prev_name ເພື່ອບໍ່ໃຫ້ຊ້ຳກັບຊື່ສັດ. */
 const prevFields = (v, kind) => `${kind ? '' : select('kind', 'ປະເພດ', optionsOf(Object.entries(PREVENT).map(([k, name]) => ({ id: k, name })), v.kind, '-- ເລືອກ --'))}${field('prev_name', kind ? 'ຊື່ວັກຊີນ' : 'ຊື່ວັກຊີນ ຫຼື ຢາຖ່າຍພະຍາດ', v.name, 'required maxlength="200" list="prevs" autocomplete="off"')}${field('given_on', kind ? 'ວັນທີສັກ' : 'ວັນທີໃຫ້', v.given_on, `type="date" required max="${when(Date.now())}"`)}${field('next_on', 'ຄັ້ງຕໍ່ໄປ (ຖ້ານັດ)', v.next_on, 'type="date"')}${field('lot_no', 'ເລກລັອດ (Lot)', v.lot_no, 'maxlength="80"')}${field('vet_name', kind ? 'ຜູ້ສັກ' : 'ຜູ້ໃຫ້', v.vet_name, 'maxlength="200" list="people"')}<p class="hint full">ບ່ອນນີ້ບໍ່ຕັດ Stock. ຖ້າຕ້ອງການຕັດ Stock ໃຫ້ຈ່າຍຢາໃນ "ກວດຄັ້ງໃໝ່".</p>`;
-const prevLists = () => people() + datalist('prevs', [...db.preventions.map(x => x.name), ...db.medicines.filter(m => m.active && sameWord(nm(db.options, m.category_id), 'ວັກຊີນ')).map(m => m.name)]);
+const prevLists = () => people() + datalist('prevs', [...db.preventions.map(shotName), ...db.medicines.filter(m => m.active && sameWord(nm(db.options, m.category_id), 'ວັກຊີນ')).map(m => m.name)]);
 function readPrevention(fd, kind) {
   const v = Object.fromEntries(fd);
   if (v.next_on && v.next_on <= v.given_on) throw new Error('ວັນທີຄັ້ງຕໍ່ໄປ ຕ້ອງຢູ່ຫຼັງວັນທີສັກ ຫຼື ວັນທີໃຫ້');
