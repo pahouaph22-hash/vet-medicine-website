@@ -390,6 +390,7 @@ body:has(.login) :is(#head,#foot){display:none}
 
 /* ---------- ແບບຟອມຈາກລູກຄ້າ ---------- */
 .linkbox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;justify-content:space-between}.linkbox>div:first-child{flex:1 1 320px;min-width:0}.linkbox .url{display:block;overflow-wrap:anywhere;font-weight:600;color:#4547d8}.linkbox h3{font-size:17px}
+.petlink{margin:0 0 14px;padding:14px;border:1px solid #b7dcc8;border-radius:10px;background:#f1faf5}.petlink a{display:block;margin-bottom:12px;overflow-wrap:anywhere;font-weight:600;color:var(--green)}
 details.answers{margin-bottom:14px;border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--fill)}details.answers summary{cursor:pointer;font-weight:600;color:var(--blue)}details.answers[open] summary{margin-bottom:10px}
 body.intake{--ink:#2b3355;--soft:#5b617c;--blue:#4547d8;--bg:#f7f8fc}
 .intake #top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:14px max(16px,calc(50vw - 344px));background:#fff;border-bottom:1px solid #e9ebf3;color:#151d48;font-size:18px}.intake #top:empty{display:none}
