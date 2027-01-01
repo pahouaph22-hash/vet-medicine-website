@@ -3,7 +3,7 @@
    ຖານຂໍ້ມູນເປັນຜູ້ກວດ ແລະ ນັບຄັ້ງທີ່ໃສ່ຜິດ: ເບິ່ງ shop_pet_login ໃນ 019_shop_history_login.sql.
    host = ກ່ອງທີ່ໃສ່ໜ້ານີ້. ໃຊ້ shadow root ເພື່ອບໍ່ໃຫ້ pet.css ແລະ style.css ຕີກັນ. */
 window.petHistory = (host, { sb, code, shop }) => {
-const root = host.attachShadow({ mode: 'open' }); root.innerHTML = '<link rel="stylesheet" href="pet.css?v=3"><div id="main"></div>';
+const root = host.attachShadow({ mode: 'open' }); root.innerHTML = '<link rel="stylesheet" href="pet.css?v=4"><div id="main"></div>';
 const $ = id => root.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = n => `<svg class="ic" viewBox="${window.ICONS[n][0]}" aria-hidden="true"><path d="${window.ICONS[n][1]}"/></svg>`;
@@ -23,7 +23,10 @@ function age(p) {
   return (p.birth_estimated ? 'ປະມານ ' : '') + ([n >= 12 && Math.floor(n / 12) + ' ປີ', n % 12 && n % 12 + ' ເດືອນ'].filter(Boolean).join(' ') || 'ບໍ່ຮອດ 1 ເດືອນ');
 }
 const facts = rows => `<dl class="facts">${rows.filter(r => r[1]).map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl>`;
-const says = rows => rows.filter(r => r[1]).map(r => `<div class="say"><b>${r[0]}</b><p>${esc(r[1])}</p></div>`).join('');
+/* ຫົວຂໍ້ມີສີຕາມຊະນິດ, ຄືກັບໜ້າສັດໃນລະບົບຮ້ານ */
+const SAY = { 'ອາການ': ['stethoscope', 'hot'], 'ການວິນິດໄສ': ['magnifying-glass', 'ink'], 'ວິທີປິ່ນປົວ': ['notes-medical', 'leaf'], 'ຜົນການປິ່ນປົວ': ['circle-check', 'leaf'], 'ຢາທີ່ໄດ້ຮັບ': ['pills', 'ink'], 'ການດູແລຢູ່ເຮືອນ': ['paw', 'sky'], 'ນັດກວດຄັ້ງຕໍ່ໄປ': ['calendar-check', 'hot'], 'ສັດຕະວະແພດ': ['user', 'sky'] };
+const head = t => `<b><i class="${SAY[t][1]}">${icon(SAY[t][0])}</i>${t}</b>`;
+const says = rows => rows.filter(r => r[1]).map(r => `<div class="say">${head(r[0])}<p>${esc(r[1])}</p></div>`).join('');
 
 /* ນັດ: ນັບສະເພາະການກວດຄັ້ງຫຼ້າສຸດ ແລະ ເຂັມຫຼ້າສຸດຂອງແຕ່ລະວັກຊີນ, ຄືກັບ dues ໃນ app.js */
 function dues(p) {
@@ -43,8 +46,8 @@ function med(m) {
 }
 const visit = (b, i) => `<details class="item"${i ? '' : ' open'}><summary><span><small>${dayOf(b.at)}</small><b>${esc(b.diagnosis || b.symptoms.split('\n')[0] || 'ກວດສຸຂະພາບ')}</b></span><i class="state ${TONE[b.status] || ''}">${esc(b.status)}</i></summary>
   <div class="inside">${facts([['ນ້ຳໜັກ', b.weight !== null && `${b.weight} kg`], ['ອຸນຫະພູມ', b.temp !== null && `${b.temp} °C`]])}${says([['ອາການ', b.symptoms], ['ການວິນິດໄສ', b.diagnosis], ['ວິທີປິ່ນປົວ', b.treatment], ['ຜົນການປິ່ນປົວ', b.result]])}
-  ${b.meds.length ? `<div class="say"><b>ຢາທີ່ໄດ້ຮັບ</b><ul class="meds">${b.meds.map(med).join('')}</ul></div>` : ''}${says([['ການດູແລຢູ່ເຮືອນ', b.home_care], ['ນັດກວດຄັ້ງຕໍ່ໄປ', b.next_visit && day(b.next_visit)], ['ສັດຕະວະແພດ', b.vet]])}</div></details>`;
-const shot = v => `<div class="item shot"><i class="dot">${icon(v.kind === 'vaccine' ? 'syringe' : 'pills')}</i><div><small>${day(v.given_on)} · ${PREVENT[v.kind]}</small><b>${esc(shotName(v))}</b>${v.next_on ? `<p>ຄັ້ງຕໍ່ໄປ: ${day(v.next_on)}</p>` : ''}${v.vet || v.lot_no ? `<small>${esc([v.vet && 'ຜູ້ໃຫ້: ' + v.vet, v.lot_no && 'Lot ' + v.lot_no].filter(Boolean).join(' · '))}</small>` : ''}</div></div>`;
+  ${b.meds.length ? `<div class="say">${head('ຢາທີ່ໄດ້ຮັບ')}<ul class="meds">${b.meds.map(med).join('')}</ul></div>` : ''}${says([['ການດູແລຢູ່ເຮືອນ', b.home_care], ['ນັດກວດຄັ້ງຕໍ່ໄປ', b.next_visit && day(b.next_visit)], ['ສັດຕະວະແພດ', b.vet]])}</div></details>`;
+const shot = v => `<div class="item shot ${v.kind}"><i class="dot">${icon(v.kind === 'vaccine' ? 'syringe' : 'pills')}</i><div><small>${day(v.given_on)} · ${PREVENT[v.kind]}</small><b>${esc(shotName(v))}</b>${v.next_on ? `<p>ຄັ້ງຕໍ່ໄປ: ${day(v.next_on)}</p>` : ''}${v.vet || v.lot_no ? `<small>${esc([v.vet && 'ຜູ້ໃຫ້: ' + v.vet, v.lot_no && 'Lot ' + v.lot_no].filter(Boolean).join(' · '))}</small>` : ''}</div></div>`;
 
 function draw() {
   const p = data.pets[now], due = dues(p), weight = p.visits.find(b => b.weight !== null), list = tab === 'shots' ? p.shots.map(shot) : p.visits.map(visit);
@@ -82,7 +85,7 @@ async function enter(name, pet) {
   data = got; choose(0); return '';
 }
 function login(msg = '') {
-  $('main').innerHTML = `<form class="login"><i class="paw">${icon('paw')}</i><h1>ການກວດປະຫວັດສັດລ້ຽງຂອງທ່ານ</h1><p>ໃສ່ຊື່ຂອງທ່ານທີ່ບອກໄວ້ກັບຮ້ານ ແລະ ລະຫັດສັດ.</p>
+  $('main').innerHTML = `<form class="login"><div class="top"><i>${icon('paw')}</i><h1>ການກວດປະຫວັດສັດລ້ຽງຂອງທ່ານ</h1><p>ໃສ່ຊື່ຂອງທ່ານທີ່ບອກໄວ້ກັບຮ້ານ ແລະ ລະຫັດສັດ.</p></div>
     <label>ຊື່ລູກຄ້າ<input name="name" required maxlength="200" autocomplete="username"></label>
     <label>ລະຫັດສັດ<input name="pet" type="password" required maxlength="20" autocomplete="current-password" placeholder="ເຊັ່ນ PT-000" aria-describedby="pethint"></label>
     <button type="button" id="eye" aria-pressed="false">ສະແດງລະຫັດ</button>
