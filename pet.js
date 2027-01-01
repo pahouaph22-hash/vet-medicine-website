@@ -1,22 +1,22 @@
 'use strict';
-/* ໜ້າຂອງລູກຄ້າ: ເບິ່ງປະຫວັດສັດຂອງຕົນ. ລິ້ງ: pet.html#<ລະຫັດຂອງເຈົ້າຂອງສັດ>. ບໍ່ຕ້ອງ login, ອ່ານຢ່າງດຽວ.
-   ຕ້ອງໃສ່ຊື່ເຈົ້າຂອງ ແລະ ລະຫັດສັດກ່ອນ. ຖານຂໍ້ມູນເປັນຜູ້ກວດ: ເບິ່ງ pet_login ໃນ 018_owner_login.sql */
-{
-const $ = id => document.getElementById(id);
+/* ເມນູ "ການກວດປະຫວັດສັດລ້ຽງຂອງທ່ານ" ໃນ form.html: ລູກຄ້າໃສ່ຊື່ ແລະ ລະຫັດສັດ ແລ້ວເບິ່ງປະຫວັດຂອງຕົນ, ອ່ານຢ່າງດຽວ.
+   ຖານຂໍ້ມູນເປັນຜູ້ກວດ ແລະ ນັບຄັ້ງທີ່ໃສ່ຜິດ: ເບິ່ງ shop_pet_login ໃນ 019_shop_history_login.sql.
+   host = ກ່ອງທີ່ໃສ່ໜ້ານີ້. ໃຊ້ shadow root ເພື່ອບໍ່ໃຫ້ pet.css ແລະ style.css ຕີກັນ. */
+window.petHistory = (host, { sb, code, shop }) => {
+const root = host.attachShadow({ mode: 'open' }); root.innerHTML = '<link rel="stylesheet" href="pet.css?v=3"><div id="main"></div>';
+const $ = id => root.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/* ແຍກຈາກ login ຂອງຮ້ານ ທີ່ອາດເປີດຢູ່ໃນ browser ດຽວກັນ */
-const sb = window.supabase.createClient(window.APP_CONFIG.url, window.APP_CONFIG.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'pet' } });
 const icon = n => `<svg class="ic" viewBox="${window.ICONS[n][0]}" aria-hidden="true"><path d="${window.ICONS[n][1]}"/></svg>`;
 const { shotName } = window.VACCINES;
 const SEX = { male: 'ຜູ້', female: 'ແມ່' }, NEUTER = { yes: 'ຕອນແລ້ວ', no: 'ຍັງບໍ່ຕອນ' }, PREVENT = { vaccine: 'ວັກຊີນ', deworm: 'ຖ່າຍພະຍາດ' }, DEAD = ['ເສຍຊີວິດ', 'ສັດຕາຍ'];
 const TONE = { 'ຫາຍດີ': 'good', 'ດີຂຶ້ນ': 'good', 'ຍັງຢູ່ໃນການຮັກສາ': 'warm' };
 const NO_ALLERGY = /^(ບໍ່ມີ|ບໍ່ແພ້|ບໍ່|none|no|-)\.?$/i;
-let data = null, now = 0, tab = '';
+let data = shop, now = 0, tab = '';
 
 const day = d => d.split('-').reverse().join('/');
 const dayOf = t => day(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Vientiane', dateStyle: 'short' }).format(new Date(t)));
 const daysTo = d => Math.round((Date.parse(d) - Date.parse(data.today)) / 864e5);
-const call = () => data.phone ? `<a class="call" href="tel:${esc(data.phone.replace(/[^\d+]/g, ''))}">${esc(data.phone)}</a>` : '';
+const call = () => shop.phone ? `<a class="call" href="tel:${esc(shop.phone.replace(/[^\d+]/g, ''))}">${esc(shop.phone)}</a>` : '';
 function age(p) {
   if (!p.birth_date) return '';
   const [y, m, d] = p.birth_date.split('-'), [Y, M, D] = data.today.split('-'), n = Math.max(0, (Y - y) * 12 + (M - m) - (+D < +d ? 1 : 0));
@@ -56,58 +56,47 @@ function draw() {
     ${due.length ? `<section class="due"><h2>${icon('calendar-check')}ນັດໝາຍ</h2><ul>${due.map(dueLine).join('')}</ul></section>` : ''}
     <div class="tabs" role="group" aria-label="ເລືອກປະຫວັດ">${tabs.map(([k, ic, name, n]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${icon(ic)}${name} <small>${n}</small></button>`).join('')}</div>
     <div class="list">${list.join('') || `<p class="empty">${tab === 'shots' ? 'ຍັງບໍ່ມີບັນທຶກວັກຊີນ' : 'ຍັງບໍ່ມີບັນທຶກການປິ່ນປົວ'}</p>`}</div>
-    <p class="foot">ໜ້ານີ້ເບິ່ງໄດ້ຢ່າງດຽວ. ຖ້າຂໍ້ມູນບໍ່ຖືກຕ້ອງ ຫຼື ຢາກປ່ຽນວັນນັດ ໃຫ້ຕິດຕໍ່ <b>${esc(data.shop)}</b> ${call()}<br>ລິ້ງນີ້ເປັນຂອງທ່ານ: ຢ່າສົ່ງລິ້ງ, ຊື່ ແລະ ລະຫັດສັດ ໃຫ້ຄົນທີ່ທ່ານບໍ່ຮູ້ຈັກ.<br><button type="button" id="out">ອອກຈາກລະບົບ</button></p>`;
+    <p class="foot">ໜ້ານີ້ເບິ່ງໄດ້ຢ່າງດຽວ. ຖ້າຂໍ້ມູນບໍ່ຖືກຕ້ອງ ຫຼື ຢາກປ່ຽນວັນນັດ ໃຫ້ຕິດຕໍ່ <b>${esc(shop.name)}</b> ${call()}<br>ຢ່າບອກລະຫັດສັດໃຫ້ຄົນທີ່ທ່ານບໍ່ຮູ້ຈັກ.<br><button type="button" id="out">ອອກຈາກລະບົບ</button></p>`;
 }
 /* ເປີດແຖບທີ່ມີບັນທຶກກ່ອນ: ສັດທີ່ມາສັກວັກຊີນຢ່າງດຽວ ຈະບໍ່ເຫັນໜ້າຫວ່າງ */
 function choose(i) { now = i; const p = data.pets[i]; tab = !p.visits.length && p.shots.length ? 'shots' : 'visits'; draw(); }
-document.addEventListener('click', e => {
+root.addEventListener('click', e => {
   const b = e.target.closest('[data-pet],[data-tab]'); if (!b) return;
   const at = b.dataset.pet ? `[data-pet="${b.dataset.pet}"]` : `[data-tab="${b.dataset.tab}"]`;
-  document.body.classList.toggle('still', !b.dataset.pet); // ປ່ຽນແຖບ: ບໍ່ຕ້ອງເຄື່ອນໄຫວບັດສັດຄືນ
+  $('main').classList.toggle('still', !b.dataset.pet); // ປ່ຽນແຖບ: ບໍ່ຕ້ອງເຄື່ອນໄຫວບັດສັດຄືນ
   if (b.dataset.pet) choose(+b.dataset.pet); else { tab = b.dataset.tab; draw(); }
-  document.querySelector(at).focus({ preventScroll: true });
+  root.querySelector(at).focus({ preventScroll: true });
 });
 /* ໂຫຼດໜ້າຄືນບໍ່ຕ້ອງໃສ່ໃໝ່. ປິດແຖບ browser ແລ້ວລືມ. */
-const KEY = 'pet-login', code = () => location.hash.slice(1);
-const saved = () => { try { const x = JSON.parse(sessionStorage.getItem(KEY)); return x?.code === code() ? x : null; } catch { return null; } };
-const say = (title, text) => { $('top').innerHTML = ''; $('main').innerHTML = `<div class="stop"><i class="paw">${icon('paw')}</i><h1>${title}</h1><p>${text}</p></div>`; };
-const DEAD_LINK = ['ລິ້ງນີ້ໃຊ້ບໍ່ໄດ້', 'ລິ້ງອາດຖືກປິດ, ປ່ຽນແລ້ວ ຫຼື ສຳເນົາມາບໍ່ຄົບ. ກະລຸນາຂໍລິ້ງໃໝ່ຈາກຮ້ານ.'];
-async function rpc(name, args) { const { data: got, error } = await sb.rpc(name, args); if (error) throw error; return got; }
-function topBar(x) { data = x; document.title = 'ປະຫວັດສັດຂອງທ່ານ · ' + x.shop; $('top').innerHTML = `<b>${icon('paw')}<span>${esc(x.shop)}</span></b>${call()}`; }
+const KEY = 'pet-login';
+const saved = () => { try { const x = JSON.parse(sessionStorage.getItem(KEY)); return x?.code === code ? x : null; } catch { return null; } };
+const forget = () => { try { sessionStorage.removeItem(KEY); } catch { /* browser ບໍ່ໃຫ້ເກັບ */ } };
+const OFFLINE = 'ເຊື່ອມຕໍ່ບໍ່ໄດ້. ກະລຸນາກວດອິນເຕີເນັດ ແລ້ວລອງໃໝ່.';
 /* ສົ່ງຄືນຂໍ້ຄວາມຜິດພາດ, ຫຼື '' ເມື່ອເຂົ້າໄດ້ */
 async function enter(name, pet) {
-  const at = code(), got = await rpc('pet_login', { p_code: at, p_name: name, p_pet: pet });
-  if (at !== code()) return '';
-  if (!got) { say(...DEAD_LINK); return ''; }
-  if (got.error) { sessionStorage.removeItem(KEY); return got.error === 'wait' ? 'ໃສ່ຜິດຫຼາຍເທື່ອ. ກະລຸນາລໍ 15 ນາທີ ແລ້ວລອງໃໝ່ ຫຼື ຕິດຕໍ່ຮ້ານ.' : 'ຊື່ ຫຼື ລະຫັດສັດບໍ່ຖືກຕ້ອງ. ກະລຸນາກວດຄືນ ຫຼື ຖາມຮ້ານ.'; }
-  try { sessionStorage.setItem(KEY, JSON.stringify({ code: at, name, pet })); } catch { /* browser ບໍ່ໃຫ້ເກັບ: ໃສ່ໃໝ່ທຸກເທື່ອ */ }
-  topBar(got); choose(0); return '';
+  const { data: got, error } = await sb.rpc('shop_pet_login', { p_code: code, p_name: name, p_pet: pet }); if (error) throw error;
+  if (!got || got.error) forget();
+  if (!got) return 'ລິ້ງນີ້ໃຊ້ບໍ່ໄດ້ແລ້ວ. ກະລຸນາຂໍລິ້ງໃໝ່ຈາກຮ້ານ.';
+  if (got.error) return got.error === 'wait' ? 'ໃສ່ຜິດຫຼາຍເທື່ອ ຈຶ່ງຖືກພັກໄວ້. ກະລຸນາໃຫ້ຮ້ານປົດລັອກ ຫຼື ລອງໃໝ່ມື້ອື່ນ.' : 'ຊື່ ຫຼື ລະຫັດສັດບໍ່ຖືກຕ້ອງ. ກະລຸນາກວດຄືນ ຫຼື ຖາມຮ້ານ.';
+  try { sessionStorage.setItem(KEY, JSON.stringify({ code, name, pet })); } catch { /* browser ບໍ່ໃຫ້ເກັບ: ໃສ່ໃໝ່ທຸກເທື່ອ */ }
+  data = got; choose(0); return '';
 }
 function login(msg = '') {
-  $('main').innerHTML = `<form class="login"><i class="paw">${icon('paw')}</i><h1>ເບິ່ງປະຫວັດສັດຂອງທ່ານ</h1><p>ໃສ່ຊື່ຂອງທ່ານທີ່ບອກໄວ້ກັບຮ້ານ ແລະ ລະຫັດສັດ.</p>
+  $('main').innerHTML = `<form class="login"><i class="paw">${icon('paw')}</i><h1>ການກວດປະຫວັດສັດລ້ຽງຂອງທ່ານ</h1><p>ໃສ່ຊື່ຂອງທ່ານທີ່ບອກໄວ້ກັບຮ້ານ ແລະ ລະຫັດສັດ.</p>
     <label>ຊື່ລູກຄ້າ<input name="name" required maxlength="200" autocomplete="username"></label>
     <label>ລະຫັດສັດ<input name="pet" type="password" required maxlength="20" autocomplete="current-password" placeholder="ເຊັ່ນ PT-000" aria-describedby="pethint"></label>
     <button type="button" id="eye" aria-pressed="false">ສະແດງລະຫັດ</button>
-    <p class="err" role="alert"${msg ? '' : ' hidden'}>${esc(msg)}</p><button class="go">ເຂົ້າເບິ່ງ</button><p class="hint" id="pethint">ໃສ່ PT-000 ຫຼື ແຕ່ຕົວເລກກໍ່ໄດ້. ມີສັດຫຼາຍໂຕ ໃຊ້ລະຫັດໂຕໃດກໍ່ໄດ້. ບໍ່ຮູ້ລະຫັດ ໃຫ້ຖາມ ${esc(data.shop)} ${call()}</p></form>`;
+    <p class="err" role="alert"${msg ? '' : ' hidden'}>${esc(msg)}</p><button class="go">ເຂົ້າເບິ່ງ</button><p class="hint" id="pethint">ໃສ່ PT-000 ຫຼື ແຕ່ຕົວເລກກໍ່ໄດ້. ມີສັດຫຼາຍໂຕ ໃຊ້ລະຫັດໂຕໃດກໍ່ໄດ້. ບໍ່ຮູ້ລະຫັດ ໃຫ້ຖາມ ${esc(shop.name)} ${call()}</p></form>`;
 }
-document.addEventListener('submit', async e => {
+root.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, go = f.querySelector('.go'), box = f.querySelector('.err'); if (go.disabled) return;
   go.disabled = true; go.textContent = 'ກຳລັງກວດ...'; box.hidden = true;
-  const msg = await enter(f.elements.name.value, f.elements.pet.value).catch(() => 'ເຊື່ອມຕໍ່ບໍ່ໄດ້. ກະລຸນາກວດອິນເຕີເນັດ ແລ້ວລອງໃໝ່.');
+  const msg = await enter(f.elements.name.value, f.elements.pet.value).catch(() => OFFLINE);
   if (msg) { box.textContent = msg; box.hidden = false; go.disabled = false; go.textContent = 'ເຂົ້າເບິ່ງ'; } else scrollTo(0, 0);
 });
-document.addEventListener('click', e => {
-  if (e.target.id === 'out') { sessionStorage.removeItem(KEY); login(); scrollTo(0, 0); }
+root.addEventListener('click', e => {
+  if (e.target.id === 'out') { forget(); login(); scrollTo(0, 0); }
   if (e.target.id === 'eye') { const box = e.target.form.elements.pet, on = box.type === 'password'; box.type = on ? 'text' : 'password'; e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'ເຊື່ອງລະຫັດ' : 'ສະແດງລະຫັດ'; }
 });
-async function load() {
-  const at = code();
-  try {
-    const shop = await rpc('pet_history', { p_code: at }); if (at !== code()) return;
-    if (!shop) return say(...DEAD_LINK);
-    topBar(shop); const x = saved(), msg = x ? await enter(x.name, x.pet) : null;
-    if (!x || msg) login(msg || '');
-  } catch { say('ໂຫຼດປະຫວັດບໍ່ໄດ້', 'ກະລຸນາກວດອິນເຕີເນັດ ແລ້ວໂຫຼດໜ້ານີ້ຄືນໃໝ່.'); }
-}
-addEventListener('hashchange', load); load();
-}
+const x = saved(); if (x) enter(x.name, x.pet).catch(() => OFFLINE).then(msg => { if (msg) login(msg); }); else login();
+};

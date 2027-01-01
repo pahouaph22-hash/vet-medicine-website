@@ -483,7 +483,7 @@ function linkCard() {
   /* ລະຫັດຂອງຮ້ານຕົວຢ່າງເປີດເຜີຍ: ໃຜກໍ່ອ່ານຄຳຕອບຂອງລູກຄ້າໄດ້, ແລະ ແບບຟອມຂອງຮ້ານແທ້ບໍ່ຂຶ້ນຢູ່ນີ້ */
   if (user.email === DEMO.email) return '<p class="note">ທ່ານຢູ່ໃນ <b>ຮ້ານຕົວຢ່າງ</b>. ແບບຟອມຂອງລູກຄ້າແທ້ ຂຶ້ນຢູ່ໃນຮ້ານຂອງທ່ານເທົ່ານັ້ນ: ເປີດ "ບັນຊີຮ້ານ", ກົດ "ອອກຈາກລະບົບ" ແລ້ວເຂົ້າດ້ວຍບັນຊີຂອງຮ້ານ.</p>';
   if (!db.shop.intake_code) return card(`<div class="linkbox"><div><h3>ລິ້ງແບບຟອມຂອງຮ້ານ ຍັງປິດຢູ່</h3><p class="hint">${isOwner() ? 'ເປີດແລ້ວສົ່ງລິ້ງໃຫ້ລູກຄ້າຕື່ມປະຫວັດສັດເອງ. ລູກຄ້າບໍ່ຕ້ອງມີບັນຊີ.' : 'ໃຫ້ເຈົ້າຂອງຮ້ານເປັນຜູ້ເປີດລິ້ງ.'}</p></div>${isOwner() ? btn('form-on', '', 'ເປີດລິ້ງ', 'main primary') : ''}</div>`);
-  return card(`<div class="linkbox"><div><h3>ລິ້ງສຳລັບສົ່ງໃຫ້ລູກຄ້າ</h3><a class="url" href="${esc(formLink())}" target="_blank" rel="noopener">${esc(formLink())}</a><p class="hint">ໃຊ້ລິ້ງດຽວນີ້ກັບລູກຄ້າທຸກຄົນ. ຄຳຕອບຈະຂຶ້ນຢູ່ລຸ່ມນີ້ເອງ.</p></div><div class="tools tight">${btn('form-copy', '', icon('copy') + 'ສຳເນົາລິ້ງ', 'main primary')}${isOwner() ? btn('form-renew', '', 'ປ່ຽນລິ້ງໃໝ່') + btn('form-off', '', 'ປິດລິ້ງ', 'bad') : ''}</div></div>`);
+  return card(`<div class="linkbox"><div><h3>ລິ້ງສຳລັບສົ່ງໃຫ້ລູກຄ້າ</h3><a class="url" href="${esc(formLink())}" target="_blank" rel="noopener">${esc(formLink())}</a><p class="hint">ໃຊ້ລິ້ງດຽວນີ້ກັບລູກຄ້າທຸກຄົນ. ມີສອງເມນູ: ລົງທະບຽນສັດ (ຄຳຕອບຂຶ້ນຢູ່ລຸ່ມນີ້) ແລະ ກວດປະຫວັດສັດລ້ຽງ.</p></div><div class="tools tight">${btn('form-copy', '', icon('copy') + 'ສຳເນົາລິ້ງ', 'main primary')}${isOwner() ? btn('form-renew', '', 'ປ່ຽນລິ້ງໃໝ່') + btn('form-off', '', 'ປິດລິ້ງ', 'bad') : ''}</div></div>`);
 }
 const intakeCols = () => [['ສົ່ງມາເມື່ອ', n => when(n.created_at, true)], ['ຊື່ສັດ', n => n.data.name], ['ຊະນິດສັດ', n => n.data.species], ['ສາຍພັນ', n => n.data.breed], ['ເພດ', n => SEX[n.data.sex]], ['ການຕອນ', n => NEUTER[n.data.neutered]], ['ອາຍຸ', n => [n.data.age_y && n.data.age_y + ' ປີ', n.data.age_m && n.data.age_m + ' ເດືອນ'].filter(Boolean).join(' ')], ['ສີ', n => n.data.color], ['ເຈົ້າຂອງ', n => n.data.owner_name], ['ເບີໂທ', n => n.data.phone], ...placeCols(n => n.data), ['ອາການ', n => n.data.symptoms], ['ເປັນມາແລ້ວ', n => n.data.duration], ...NOTES.map(([k, label]) => [label, n => n.data[k]]), ['ການແພ້ຢາ', n => n.data.allergies], ['ຢາທີ່ກຳລັງໃຊ້', n => n.data.current_meds], ['ປະຫວັດພະຍາດ', n => n.data.history]];
 const formsPage = () => linkCard() + card(xls('ແບບຟອມຈາກລູກຄ້າ', db.intakes, intakeCols()) + table([['ສົ່ງມາເມື່ອ'], ['ສັດ'], ['ເຈົ້າຂອງ'], ['ອາການ'], ['', 'act']], db.intakes.map(n => { const d = n.data; return [`<span class="nw">${when(n.created_at, true)}</span>`, `<span><b>${esc(d.name)}</b><small>${esc([d.species, d.breed].filter(Boolean).join(' · '))}</small></span>`, `<span>${esc(d.owner_name)}<small>${esc(d.phone)}</small></span>`, esc(d.symptoms.length > 90 ? d.symptoms.slice(0, 90) + '…' : d.symptoms),
@@ -522,33 +522,26 @@ async function pullForms() {
 }
 setInterval(() => pullForms().catch(() => {}), 45000); document.addEventListener('visibilitychange', () => pullForms().catch(() => {}));
 
-/* ---------- ລິ້ງໃຫ້ລູກຄ້າເບິ່ງປະຫວັດສັດຂອງຕົນ (pet.html) ---------- */
-/* 1 ເຈົ້າຂອງ = 1 ລິ້ງ, ອ່ານຢ່າງດຽວ. ລະຫັດຢູ່ຫຼັງ # ຈຶ່ງບໍ່ຖືກສົ່ງໄປຫາ server ທີ່ເກັບໜ້າເວັບ. ລູກຄ້າຍັງຕ້ອງໃສ່ຊື່ ແລະ ລະຫັດສັດ. ເບິ່ງ 017_owner_links.sql ແລະ 018_owner_login.sql */
-const petLink = code => `${new URL('pet.html', location.href.split('#')[0])}#${code}`;
-async function linkForm(id) {
-  const o = by(db.owners, id), pets = db.patients.filter(p => p.owner_id === o.id), url = petLink(await run(sb.rpc('owner_link', { p_owner: o.id })));
-  openForm('ລິ້ງປະຫວັດສັດຂອງ ' + o.name, `<p>ສົ່ງລິ້ງນີ້ໃຫ້ <b>${esc(o.name)}</b> ເບິ່ງປະຫວັດການປິ່ນປົວ ແລະ ວັກຊີນດ້ວຍຕົນເອງ. ລູກຄ້າບໍ່ຕ້ອງມີບັນຊີ, ແກ້ຂໍ້ມູນບໍ່ໄດ້ ແລະ ບໍ່ເຫັນລະບົບຂອງຮ້ານ.</p>
-    <div class="petlink"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><div class="tools tight">${btn('pet-copy', url, icon('copy') + 'ສຳເນົາລິ້ງ', 'main success')}${navigator.share ? btn('pet-share', url, 'ແບ່ງປັນ...', '', o.name) : ''}</div></div>
-    <p><b>ລູກຄ້າຈະເຫັນສັດ ${pets.length} ໂຕ.</b> ບັນທຶກໃໝ່ຈະຂຶ້ນໃນລິ້ງນີ້ເອງ, ບໍ່ຕ້ອງສົ່ງໃໝ່.</p>
-    <div class="petpass"><b>ລູກຄ້າໃສ່ເພື່ອເຂົ້າເບິ່ງ</b>${factList([['ຊື່ລູກຄ້າ', o.name], ['ລະຫັດສັດ', pets.map(p => `${p.code} (${p.name})`).join(', ')]])}${pets.length > 1 ? '<p class="hint">ໃຊ້ລະຫັດໂຕໃດກໍ່ໄດ້.</p>' : ''}</div>
-    <p class="note">ບອກລະຫັດສັດໃຫ້ລູກຄ້າທາງປາກ ຫຼື ໂທລະສັບ, ຢ່າສົ່ງພ້ອມລິ້ງ. ຖ້າສົ່ງລິ້ງຜິດຄົນ ໃຫ້ກົດ "ປ່ຽນລິ້ງໃໝ່" ຫຼື "ປິດລິ້ງ".</p>
-    <div class="tools tight">${btn('pet-renew', o.id, 'ປ່ຽນລິ້ງໃໝ່')}${btn('pet-off', o.id, 'ປິດລິ້ງ', 'bad')}</div>`, null, { tone: 'success', icon: 'globe' });
+/* ---------- ໃຫ້ລູກຄ້າເບິ່ງປະຫວັດສັດຂອງຕົນ ---------- */
+/* ລິ້ງດຽວກັບແບບຟອມ, ເປີດເມນູທີສອງ. ລູກຄ້າໃສ່ຊື່ ແລະ ລະຫັດສັດ. ເບິ່ງ 019_shop_history_login.sql */
+function linkForm(id) {
+  const o = by(db.owners, id), pets = db.patients.filter(p => p.owner_id === o.id), url = formLink() + '#history', on = !!db.shop.intake_code;
+  openForm('ໃຫ້ ' + o.name + ' ເບິ່ງປະຫວັດ', `${on ? `<p>ສົ່ງລິ້ງຂອງຮ້ານໃຫ້ລູກຄ້າ. ລິ້ງນີ້ໃຊ້ໄດ້ກັບລູກຄ້າທຸກຄົນ ແລະ ເປີດໃສ່ເມນູ "ການກວດປະຫວັດສັດລ້ຽງຂອງທ່ານ".</p>
+    <div class="petlink"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><div class="tools tight">${btn('pet-copy', url, icon('copy') + 'ສຳເນົາລິ້ງ', 'main success')}${navigator.share ? btn('pet-share', url, 'ແບ່ງປັນ...') : ''}</div></div>` : '<p class="note">ລິ້ງຂອງຮ້ານຍັງປິດຢູ່. ເຈົ້າຂອງຮ້ານເປີດໄດ້ໃນແຖບ "ແບບຟອມຈາກລູກຄ້າ".</p>'}
+    <div class="petpass"><b>ລູກຄ້າໃສ່ເພື່ອເຂົ້າເບິ່ງ</b>${factList([['ຊື່ລູກຄ້າ', o.name], ['ລະຫັດສັດ', pets.map(p => `${p.code} (${p.name})`).join(', ')]])}${pets.length > 1 ? '<p class="hint">ໃຊ້ລະຫັດໂຕໃດກໍ່ໄດ້, ຈະເຫັນສັດທຸກໂຕຂອງຕົນ.</p>' : ''}</div>
+    <p class="note">ໃຜຮູ້ຊື່ ແລະ ລະຫັດສັດນີ້ ກໍ່ເບິ່ງປະຫວັດໄດ້. ບອກລະຫັດໃຫ້ສະເພາະເຈົ້າຂອງ.</p>
+    <p class="hint">ລູກຄ້າໃສ່ຜິດຫຼາຍເທື່ອແລ້ວເຂົ້າບໍ່ໄດ້? ${btn('pet-unlock', o.id, 'ປົດລັອກ', 'line')}</p>`, null, { tone: 'success', icon: 'globe' });
 }
 /* ປ່ອງບັງ toast ຢູ່, ຈຶ່ງບອກຜົນໃນປຸ່ມ */
 const petCopy = b => navigator.clipboard.writeText(b.dataset.id).then(() => { b.innerHTML = icon('circle-check') + 'ສຳເນົາແລ້ວ'; }).catch(() => { b.textContent = 'ສຳເນົາບໍ່ໄດ້: ກົດຄ້າງທີ່ລິ້ງແທນ'; });
-function linkStop(id, renew) {
-  openForm(renew ? 'ປ່ຽນລິ້ງໃໝ່' : 'ປິດລິ້ງ', `<p>ລິ້ງເກົ່າຂອງ <b>${esc(by(db.owners, id).name)}</b> ຈະໃຊ້ບໍ່ໄດ້ອີກທັນທີ. ປະຫວັດສັດຍັງຢູ່ຄົບ.</p>`, async () => {
-    await run(renew ? sb.rpc('owner_link', { p_owner: Number(id), p_new: true }) : sb.rpc('owner_link_off', { p_owner: Number(id) }));
-    if (renew) setTimeout(() => linkForm(id).catch(x => toast(x.message))); // ຫຼັງຈາກປ່ອງນີ້ປິດແລ້ວ
-  }, { size: 'sm', tone: renew ? 'primary' : 'danger', ok: renew ? 'ປ່ຽນ' : 'ປິດ' });
-}
+const petUnlock = b => { b.disabled = true; run(sb.rpc('unlock_pet_login', { p_owner: Number(b.dataset.id) })).then(() => { b.textContent = 'ປົດລັອກແລ້ວ'; }).catch(x => { b.disabled = false; b.textContent = x.message; }); };
 
 function patientPage(p) {
   const o = ownerOf(p), vs = visitsOf(p), last = vs[0], prev = db.preventions.filter(v => v.patient_id === p.id), weights = vs.filter(b => b.weight !== null), due = dues().filter(d => d.p === p);
   return `<div class="top">${btn('back', '', icon('arrow-left') + 'ກັບໄປຄົ້ນຫາ')}<div class="tools tight">${btn('edit-patient', p.id, icon('pen-to-square') + 'ແກ້ໄຂຂໍ້ມູນ')}${btn('edit-prevention', '', icon('syringe') + 'ວັກຊີນ / ຖ່າຍພະຍາດ', '', p.id)}${btn('edit-bill', '', icon('plus') + 'ກວດຄັ້ງໃໝ່', 'main primary', p.id)}</div></div>
     <div class="top"><h2>${esc(p.name)} <small class="code">${esc(p.code)}</small></h2>${last ? statusBadge(last.status_id) : ''}</div>${allergy(p)}
     <div class="cols2">${card(`<h3 class="blue">${icon('paw')}ຂໍ້ມູນສັດ</h3>${factList([['ຊະນິດ / ສາຍພັນ', kindOf(p)], ['ເພດ', [SEX[p.sex], NEUTER[p.neutered]].filter(Boolean).join(', ')], ['ອາຍຸ', age(p)], ['ນ້ຳໜັກຫຼ້າສຸດ', weights[0] && `${weights[0].weight} kg (${when(weights[0].visit_at)})`], ['ສີ', p.color], ['Microchip', p.microchip]])}${textList([['ປະຫວັດພະຍາດເກົ່າ', p.history]])}<div class="say"><b>ຮູບຂອງສັດ</b>${shotList(p.photos) || '<p class="hint">ຍັງບໍ່ມີຮູບ</p>'}${btn('edit-petphotos', p.id, icon('camera') + (p.photos?.length ? 'ເພີ່ມ / ແກ້ຮູບ' : 'ເພີ່ມຮູບ'), 'line')}</div>`)}
-    ${card(`<h3 class="blue">${icon('user')}ເຈົ້າຂອງ</h3>${factList([['ຊື່', o.name], ['ເບີໂທ', o.phone && `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>`, 1], ['ທີ່ຢູ່', place(o)]])}<div class="tools tight">${btn('edit-patient', '', icon('plus') + 'ເພີ່ມສັດອີກໂຕຂອງເຈົ້າຂອງນີ້', 'line', o.id)}${btn('pet-link', o.id, icon('globe') + 'ລິ້ງໃຫ້ລູກຄ້າເບິ່ງປະຫວັດ', 'line green')}</div>${due.length ? `<h3 class="blue gap">${icon('calendar-check')}ນັດໝາຍ</h3>${due.map(d => `<p class="dueline">${esc(d.date)} ${dueTag(d.date)} ${esc(d.what)}</p>`).join('')}` : ''}`)}</div>
+    ${card(`<h3 class="blue">${icon('user')}ເຈົ້າຂອງ</h3>${factList([['ຊື່', o.name], ['ເບີໂທ', o.phone && `<a href="tel:${esc(o.phone.replace(/[^\d+]/g, ''))}">${esc(o.phone)}</a>`, 1], ['ທີ່ຢູ່', place(o)]])}<div class="tools tight">${btn('edit-patient', '', icon('plus') + 'ເພີ່ມສັດອີກໂຕຂອງເຈົ້າຂອງນີ້', 'line', o.id)}${btn('pet-link', o.id, icon('globe') + 'ໃຫ້ລູກຄ້າເບິ່ງປະຫວັດ', 'line green')}</div>${due.length ? `<h3 class="blue gap">${icon('calendar-check')}ນັດໝາຍ</h3>${due.map(d => `<p class="dueline">${esc(d.date)} ${dueTag(d.date)} ${esc(d.what)}</p>`).join('')}` : ''}`)}</div>
     ${card(`<h3 class="blue">${icon('notes-medical')}ປະຫວັດການປິ່ນປົວ (ກວດ ${vs.length} ຄັ້ງ${prev.length ? `, ວັກຊີນ/ຖ່າຍພະຍາດ ${prev.length} ຄັ້ງ` : ''})</h3>${[...vs.map((b, i) => [when(b.visit_at, true), `<details class="visit"${i ? '' : ' open'}><summary><b class="nw">${when(b.visit_at, true)}</b><span>${esc(visitTitle(b) || b.code)}</span>${b.photos?.length ? `<small class="nw">${icon('camera')} ${b.photos.length} ຮູບ</small>` : ''}${statusBadge(b.status_id)}</summary><div class="vbody">${visitHtml(b)}<div class="vact"><small>${esc(b.code)}</small>${printBtn(b)}${editDel('bill', b.id)}</div></div></details>`]), ...prev.map(v => [v.given_on, prevLine(v)])].sort((a, b) => b[0].localeCompare(a[0])).map(x => x[1]).join('') || '<div class="none">ຍັງບໍ່ເຄີຍກວດ. ກົດ "ກວດຄັ້ງໃໝ່" ເພື່ອບັນທຶກຄັ້ງທຳອິດ.</div>'}`)}
     ${weights.length > 1 ? card(`<h3 class="blue">${icon('weight-scale')}ນ້ຳໜັກແຕ່ລະຄັ້ງ (kg)</h3><div class="plot low"><canvas id="chartWeight" role="img" aria-label="${esc([...weights].reverse().map(b => `${when(b.visit_at)} ${b.weight} kg`).join(', '))}"></canvas></div>`) : ''}
     ${card(`<h3 class="blue">${icon('syringe')}ວັກຊີນ ແລະ ການຖ່າຍພະຍາດ</h3>${xls(`ວັກຊີນ ແລະ ຖ່າຍພະຍາດ ${p.name} ${p.code}`, prev, vacCols())}${table([['ວັນທີໃຫ້'], ['ປະເພດ'], ['ຊື່'], ['ຄັ້ງຕໍ່ໄປ'], ['Lot'], ['ຜູ້ໃຫ້'], ['ຈັດການ', 'act']], prev.map(v => [`<span class="nw">${esc(v.given_on)}</span>`, badge('secondary', PREVENT[v.kind]), `<b>${esc(shotName(v))}</b>`, esc(v.next_on || '-'), esc(v.lot_no || '-'), esc(v.vet_name || '-'), editDel('prevention', v.id, p.id)]), 'ຍັງບໍ່ມີບັນທຶກ')}`)}
@@ -1264,10 +1257,10 @@ document.addEventListener('click', async e => {
   else if (act === 'more-logs') { b.disabled = true; loadLogs(true).catch(x => { b.disabled = false; toast(x.message); }); }
   else if (act === 'new-invite') change(sb.rpc('new_invite', { p_id: Number(id) })).then(() => toast('ອອກລະຫັດໃໝ່ແລ້ວ. ສົ່ງລິ້ງເຊີນໃຫ້ພະນັກງານ, ໃຫ້ລົງທະບຽນດ້ວຍອີເມວອື່ນ.', 7000)).catch(x => toast(x.message));
   else if (act === 'copy-invite') navigator.clipboard.writeText(joinLink(id)).then(() => toast('ສຳເນົາລິ້ງແລ້ວ. ວາງສົ່ງທາງ WhatsApp ຫຼື ແຊັດໄດ້ເລີຍ.')).catch(() => toast('ສຳເນົາບໍ່ໄດ້. ໃຫ້ບອກລະຫັດເຊີນແທນ.'));
-  else if (act === 'pet-link') { b.disabled = true; linkForm(id).catch(x => toast(x.message)).finally(() => { b.disabled = false; }); }
+  else if (act === 'pet-link') linkForm(id);
   else if (act === 'pet-copy') petCopy(b);
-  else if (act === 'pet-share') navigator.share({ title: 'ປະຫວັດສັດ', text: `ປະຫວັດສັດຂອງ ${kind} ທີ່ ${db.shop.name}`, url: id }).catch(() => {}); // ລູກຄ້າຍົກເລີກກໍ່ໄດ້
-  else if (act === 'pet-renew' || act === 'pet-off') linkStop(id, act === 'pet-renew');
+  else if (act === 'pet-unlock') petUnlock(b);
+  else if (act === 'pet-share') navigator.share({ title: db.shop.name, text: `ເບິ່ງປະຫວັດສັດຂອງທ່ານທີ່ ${db.shop.name}`, url: id }).catch(() => {}); // ຍົກເລີກກໍ່ໄດ້
   else if (act === 'use-form') useForm(id, kind);
   else if (act === 'view-form') { const n = by(db.intakes, id); openForm('ແບບຟອມ: ' + n.name, formAnswers(n), null, { size: 'lg', tone: 'info', icon: 'file-medical' }); }
   else if (act === 'form-copy') navigator.clipboard.writeText(formLink()).then(() => toast('ສຳເນົາລິ້ງແລ້ວ. ວາງສົ່ງທາງ WhatsApp ຫຼື ແຊັດໄດ້ເລີຍ.')).catch(() => toast('ສຳເນົາບໍ່ໄດ້. ໃຫ້ກົດຄ້າງທີ່ລິ້ງ ແລ້ວເລືອກສຳເນົາ.'));
