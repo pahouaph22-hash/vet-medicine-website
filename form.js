@@ -1,5 +1,5 @@
 'use strict';
-/* ແບບຟອມຊັກປະຫວັດ ທີ່ລູກຄ້າຕື່ມເອງ. ລິ້ງ: form.html?s=<ລະຫັດຂອງຮ້ານ>. ບໍ່ຕ້ອງ login ແລະ ອ່ານຂໍ້ມູນຂອງຮ້ານບໍ່ໄດ້.
+/* ໜ້າຂອງລູກຄ້າ, ລິ້ງດຽວຕໍ່ຮ້ານ: form.html?s=<ລະຫັດຂອງຮ້ານ>. ມີສອງເມນູ: ແບບຟອມລົງທະບຽນສັດ (ໄຟລ໌ນີ້, ບໍ່ຕ້ອງ login) ແລະ #history ເບິ່ງປະຫວັດ (pet.js).
    ຊື່ຊ່ອງຕ້ອງກົງກັບ send_intake ໃນ 013_intake_forms.sql */
 {
 const $ = id => document.getElementById(id);
@@ -22,7 +22,7 @@ const call = () => shop?.phone ? `<a href="tel:${esc(shop.phone.replace(/[^\d+]/
 
 function page() {
   const kinds = [...(shop.animals.length ? shop.animals : SPECIES), OTHER];
-  return `<h1>ແບບຟອມປະຫວັດສັດ</h1><p class="hint">ຕື່ມກ່ອນພົບໝໍ ເພື່ອໃຫ້ກວດໄດ້ໄວຂຶ້ນ. ຊ່ອງທີ່ມີ <i class="must">*</i> ຕ້ອງຕື່ມ, ຊ່ອງອື່ນຖ້າບໍ່ຮູ້ໃຫ້ຂ້າມໄດ້.</p>
+  return `<h1>ແບບຟອມລົງທະບຽນສັດ</h1><p class="hint">ຕື່ມກ່ອນພົບໝໍ ເພື່ອໃຫ້ກວດໄດ້ໄວຂຶ້ນ. ຊ່ອງທີ່ມີ <i class="must">*</i> ຕ້ອງຕື່ມ, ຊ່ອງອື່ນຖ້າບໍ່ຮູ້ໃຫ້ຂ້າມໄດ້.</p>
     <p class="note">ຖ້າສັດຫາຍໃຈຍາກ, ຊັກ ຫຼື ເລືອດອອກຫຼາຍ ຢ່າລໍຕື່ມຟອມ: ໃຫ້${call() ? `ໂທຫາຮ້ານ ${call()}` : 'ຕິດຕໍ່ຮ້ານ'} ຫຼື ພາມາທັນທີ.</p>
     <form novalidate>
     ${part(1, 'ເຈົ້າຂອງສັດ', field('owner_name', 'ຊື່ ແລະ ນາມສະກຸນ', 'required maxlength="200" autocomplete="name"') + field('phone', 'ເບີໂທລະສັບ', 'required type="tel" maxlength="40" autocomplete="tel" placeholder="020 ..."') +
@@ -47,7 +47,7 @@ const whens = form => form.querySelectorAll('[data-when]').forEach(box => {
 const districts = form => { const f = form.elements; f.district_id.innerHTML = options(shop.districts.filter(d => String(d.province_id) === f.province.value), f.province.value ? '-- ເລືອກເມືອງ --' : '-- ເລືອກແຂວງກ່ອນ --'); };
 /* keep: ຂໍ້ມູນເຈົ້າຂອງຈາກຟອມກ່ອນ ເມື່ອຕື່ມໃຫ້ສັດອີກໂຕ */
 function open(keep) {
-  $('main').innerHTML = page(); const form = $('main').querySelector('form'), f = form.elements;
+  $('form').innerHTML = page(); const form = $('form').querySelector('form'), f = form.elements;
   if (keep) { ['owner_name', 'phone', 'village', 'province'].forEach(k => { f[k].value = keep[k]; }); districts(form); f.district_id.value = keep.district_id; }
   whens(form);
 }
@@ -69,7 +69,7 @@ function wrong(form) {
   return bad.length > 0;
 }
 document.addEventListener('change', e => {
-  const form = e.target.form; if (!form) return;
+  const form = e.target.form; if (!form) return; // ເຫດການຈາກ #history ບໍ່ມີ form
   if (e.target.name === 'province') districts(form);
   whens(form); (e.target.closest('fieldset') || e.target.closest('label'))?.classList.remove('bad');
 });
@@ -82,20 +82,32 @@ document.addEventListener('submit', async e => {
   try {
     const d = read(form), { error } = await sb.rpc('send_intake', { p_code: code, p_key: key, p: d }); if (error) throw error;
     key = crypto.randomUUID();
-    $('main').innerHTML = `<div class="sent" role="status"><h1>ສົ່ງສຳເລັດແລ້ວ</h1><p>${esc(shop.name)} ໄດ້ຮັບປະຫວັດຂອງ <b>${esc(d.name)}</b> ແລ້ວ. ເມື່ອຮອດຮ້ານ ໃຫ້ບອກຊື່ ຫຼື ເບີໂທຂອງທ່ານ.</p>${call() ? `<p>ຕິດຕໍ່ຮ້ານ: ${call()}</p>` : ''}<button type="button" id="again">ຕື່ມໃຫ້ສັດອີກໂຕ</button></div>`;
+    $('form').innerHTML = `<div class="sent" role="status"><h1>ສົ່ງສຳເລັດແລ້ວ</h1><p>${esc(shop.name)} ໄດ້ຮັບປະຫວັດຂອງ <b>${esc(d.name)}</b> ແລ້ວ. ເມື່ອຮອດຮ້ານ ໃຫ້ບອກຊື່ ຫຼື ເບີໂທຂອງທ່ານ.</p>${call() ? `<p>ຕິດຕໍ່ຮ້ານ: ${call()}</p>` : ''}<button type="button" id="again">ຕື່ມໃຫ້ສັດອີກໂຕ</button></div>`;
     $('again').onclick = () => { open(d); scrollTo(0, 0); }; scrollTo(0, 0);
   } catch (x) {
     box.textContent = /fetch|network/i.test(x.message) ? 'ສົ່ງບໍ່ໄດ້. ກະລຸນາກວດອິນເຕີເນັດ ແລ້ວກົດສົ່ງອີກ, ຂໍ້ມູນທີ່ຕື່ມຍັງຢູ່.' : x.message; box.hidden = false;
     go.disabled = false; go.textContent = 'ສົ່ງໃຫ້ຮ້ານ';
   }
 });
+/* ສອງເມນູຢູ່ໃນໜ້າດຽວ: ສະຫຼັບໄປມາແລ້ວ ສິ່ງທີ່ຕື່ມໄວ້ຍັງຢູ່ */
+const icon = n => `<svg class="ic" viewBox="${window.ICONS[n][0]}" aria-hidden="true"><path d="${window.ICONS[n][1]}"/></svg>`;
+const MENUS = [['form', 'file-medical', 'ແບບຟອມລົງທະບຽນສັດ', '#register'], ['history', 'paw', 'ການກວດປະຫວັດສັດລ້ຽງຂອງທ່ານ', '#history']];
+let started = false;
+function menu() {
+  const on = location.hash === '#history' ? 'history' : 'form';
+  MENUS.forEach(([id]) => { $(id).hidden = id !== on; $('to-' + id).setAttribute('aria-current', id === on ? 'page' : 'false'); });
+  document.title = MENUS.find(m => m[0] === on)[2] + ' · ' + shop.name;
+  if (on === 'history' && !started) { started = true; window.petHistory($('history'), { sb, code, shop }); }
+}
 (async () => {
   const say = (title, text) => { $('main').innerHTML = `<div class="sent"><h1>${title}</h1><p>${text}</p></div>`; };
   try {
     const { data, error } = await sb.rpc('intake_form', { p_code: code }); if (error) throw error;
     if (!data) return say('ລິ້ງນີ້ໃຊ້ບໍ່ໄດ້', 'ລິ້ງອາດຖືກປິດ ຫຼື ປ່ຽນແລ້ວ. ກະລຸນາຂໍລິ້ງໃໝ່ຈາກຮ້ານ.');
-    shop = data; document.title = 'ແບບຟອມປະຫວັດສັດ · ' + shop.name;
-    $('top').innerHTML = `<b>${esc(shop.name)}</b>${call()}`; open();
+    shop = data;
+    $('top').innerHTML = `<b>${esc(shop.name)}</b>${call()}`;
+    $('main').innerHTML = `<nav class="menus" aria-label="ເມນູ">${MENUS.map(([id, ic, name, to]) => `<a id="to-${id}" href="${to}">${icon(ic)}<span>${name}</span></a>`).join('')}</nav><div id="form"></div><div id="history" hidden></div>`;
+    open(); menu(); addEventListener('hashchange', () => { menu(); scrollTo(0, 0); });
   } catch { say('ໂຫຼດແບບຟອມບໍ່ໄດ້', 'ກະລຸນາກວດອິນເຕີເນັດ ແລ້ວໂຫຼດໜ້ານີ້ຄືນໃໝ່.'); }
 })();
 }
